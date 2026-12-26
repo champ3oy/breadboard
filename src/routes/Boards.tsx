@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dither } from '@/lib/inks';
 import { autoroute } from '@/model/autoroute';
 import { blankCircuit } from '@/model/circuits';
 import { type CircuitChange, editCircuit } from '@/model/edit';
@@ -28,7 +29,7 @@ type Shots = { dots: string; photo: string };
 type From = readonly [number, number, number];
 const taken = new Map<string, Promise<Shots | null>>();
 async function shoot(i: number, size: number, from: From): Promise<Shots | null> {
-  const { still, dither } = await import('@/three/stage');
+  const { still } = await import('@/three/stage');
   const { parts, wires } = RECIPES[i]!;
   const changes: CircuitChange[] = [...Object.entries(parts).map(([id, type]) => ({ op: 'add_part' as const, id, type })), ...wires.map(([a, b]) => ({ op: 'connect' as const, from: a, to: b }))];
   const circuit = editCircuit(blankCircuit(), changes), { pcb } = autoroute(syncPcb(blankPcb('sign-in'), circuit), circuit);

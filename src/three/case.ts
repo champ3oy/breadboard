@@ -1,20 +1,33 @@
-import Module, { type ManifoldToplevel } from 'manifold-3d';
-import wasm from 'manifold-3d/manifold.wasm?url';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildCase, type Case, type Plan, type Solid, stl } from '@/model/case';
+import { type Built as Made, type Case, type Plan, type Solid, stl } from '@/model/case';
 import { PLASTIC } from '@/model/design';
 import { zip } from '@/model/gerber';
 import type { Pcb } from '@/model/pcb';
 import type { Circuit } from '@/model/types';
 import { type Built, buildBoard } from './board';
+import type { Ask } from './caseWorker';
 
-let engine: Promise<ManifoldToplevel> | undefined;
-const load = () => (engine ??= Module({ locateFile: () => wasm }).then((m) => { m.setup(); return m; }));
+let worker: Worker | undefined, count = 0;
+const waiting = new Map<number, { done: (m: Made) => void; fail: (e: Error) => void }>();
+function make(c: Case, pcb: Pcb, circuit: Circuit): Promise<Made> {
+  if (!worker) {
+    worker = new Worker(new URL('./caseWorker.ts', import.meta.url), { type: 'module', name: 'case' });
+    worker.onmessage = ({ data }: MessageEvent<{ id: number; made?: Made; why?: string }>) => {
+      const ask = waiting.get(data.id);
+      waiting.delete(data.id);
+      if (data.made) ask?.done(data.made); else ask?.fail(new Error(data.why));
+    };
+    // It never got going, or it broke: the next case starts a new one.
+    worker.onerror = () => { worker?.terminate(); worker = undefined; for (const { fail } of waiting.values()) fail(new Error('The case couldn’t be made. Reload the page and try again.')); waiting.clear(); };
+  }
+  const id = ++count, ask: Ask = { id, c, pcb, circuit };
+  return new Promise((done, fail) => { waiting.set(id, { done, fail }); worker!.postMessage(ask); });
+}
 
 /** The case with its board inside, in the same directions as the board's own 3D view. */
 export async function showCase(c: Case, pcb: Pcb, circuit: Circuit, onPlan?: (plan: Plan) => void): Promise<Built> {
-  const [m, board] = await Promise.all([load(), buildBoard(pcb, circuit)]), { base, lid, plan, guide } = buildCase(m, c, pcb, circuit);
+  const [{ base, lid, plan, guide }, board] = await Promise.all([make(c, pcb, circuit), buildBoard(pcb, circuit)]);
   const skin = new MeshStandardMaterial({ color: c.design?.color ?? PLASTIC, roughness: 0.72 }), made: BufferGeometry[] = [];
   const mesh = ({ positions, triangles }: Solid) => {
     const g = new BufferGeometry(), v = new Float32Array(positions.length);
@@ -37,6 +50,6 @@ export async function showCase(c: Case, pcb: Pcb, circuit: Circuit, onPlan?: (pl
 
 /** Both parts as STL files, ready for a slicer. */
 export async function printFiles(c: Case, pcb: Pcb, circuit: Circuit, name: string) {
-  const { base, lid, volume } = buildCase(await load(), c, pcb, circuit);
+  const { base, lid, volume } = await make(c, pcb, circuit);
   return { data: zip([{ name: `${name}-base.stl`, text: stl(base) }, { name: `${name}-lid.stl`, text: stl(lid, true) }]), volume };
 }

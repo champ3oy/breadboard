@@ -1,0 +1,28 @@
+{
+  "parts": [
+    {"id": "esp", "type": "esp32-devkit", "x": 440, "y": 150, "rot": 0},
+    {"id": "dht", "type": "dht22", "x": 830, "y": 130, "rot": 0},
+    {"id": "pull", "type": "resistor", "x": 950, "y": 110, "rot": 0, "options": {"ohms": "10000"}},
+    {"id": "oled", "type": "oled", "x": 830, "y": 270, "rot": 0},
+    {"id": "pot", "type": "potentiometer", "x": 190, "y": 220, "rot": 0},
+    {"id": "r", "type": "resistor", "x": 850, "y": 540, "rot": 0},
+    {"id": "led", "type": "led", "x": 1010, "y": 450, "rot": 0}
+  ],
+  "wires": [
+    {"id": "w0", "from": {"part": "esp", "pin": "3V3"}, "to": {"part": "dht", "pin": "VCC"}, "color": "red"},
+    {"id": "w1", "from": {"part": "esp", "pin": "GND.2"}, "to": {"part": "dht", "pin": "GND"}, "color": "black"},
+    {"id": "w2", "from": {"part": "esp", "pin": "19"}, "to": {"part": "dht", "pin": "DATA"}, "color": "green"},
+    {"id": "w3", "from": {"part": "dht", "pin": "DATA"}, "to": {"part": "pull", "pin": "1"}, "color": "orange"},
+    {"id": "w4", "from": {"part": "pull", "pin": "2"}, "to": {"part": "dht", "pin": "VCC"}, "color": "red"},
+    {"id": "w5", "from": {"part": "esp", "pin": "3V3"}, "to": {"part": "oled", "pin": "VCC"}, "color": "red"},
+    {"id": "w6", "from": {"part": "esp", "pin": "GND.2"}, "to": {"part": "oled", "pin": "GND"}, "color": "black"},
+    {"id": "w7", "from": {"part": "esp", "pin": "21"}, "to": {"part": "oled", "pin": "SDA"}, "color": "blue"},
+    {"id": "w8", "from": {"part": "esp", "pin": "22"}, "to": {"part": "oled", "pin": "SCL"}, "color": "yellow"},
+    {"id": "w9", "from": {"part": "esp", "pin": "3V3"}, "to": {"part": "pot", "pin": "3"}, "color": "red"},
+    {"id": "w10", "from": {"part": "pot", "pin": "1"}, "to": {"part": "esp", "pin": "GND"}, "color": "black"},
+    {"id": "w11", "from": {"part": "esp", "pin": "34"}, "to": {"part": "pot", "pin": "OUT"}, "color": "purple"},
+    {"id": "w12", "from": {"part": "esp", "pin": "4"}, "to": {"part": "r", "pin": "1"}, "color": "green"},
+    {"id": "w13", "from": {"part": "r", "pin": "2"}, "to": {"part": "led", "pin": "A"}, "color": "orange"},
+    {"id": "w14", "from": {"part": "led", "pin": "K"}, "to": {"part": "esp", "pin": "GND.3"}, "color": "black"}
+  ]
+}

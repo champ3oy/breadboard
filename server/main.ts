@@ -14,7 +14,7 @@ import { ISOLATED } from './web.ts';
 
 /** Runs breadboard online: the built pages, and everything behind them. `pnpm dev` is for a person's own computer. */
 const PORT = Number(process.env.PORT ?? 8080), DIST = process.env.BREADBOARD_DIST ?? fileURLToPath(new URL('../dist', import.meta.url));
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 const headers = {
   ...ISOLATED, 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin',
   'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'self' blob: data:; frame-ancestors 'none'",
@@ -33,6 +33,8 @@ async function page(req: IncomingMessage, res: ServerResponse) {
     if (path.startsWith('/assets/')) { res.writeHead(404); res.end(); return; }
     return say(TYPES['.html']!, withHead(await readFile(join(DIST, 'index.html'), 'utf8'), path, originOf(req))); // The app itself knows its pages.
   }
+  // What makes cases writes code as it starts (src/three/caseWorker.ts). It may, because it's by itself in a worker, and can load nothing from elsewhere.
+  if (path.startsWith('/assets/caseWorker-')) res.setHeader('content-security-policy', "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'");
   if (path.startsWith('/og/')) res.setHeader('cross-origin-resource-policy', 'cross-origin'); // Made to be shown elsewhere.
   res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-length': found.size, 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
   if (req.method === 'HEAD') { res.end(); return; }

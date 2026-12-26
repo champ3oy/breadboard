@@ -248,6 +248,7 @@ body {
 @keyframes bb-pop { from { opacity: 0; scale: 0.82; } }
 @keyframes bb-gone { to { opacity: 0; scale: 0.88; } }
 @keyframes bb-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes bb-shelf { to { transform: translateX(-50%); } }
 @keyframes bb-float { from { translate: 0 -7px; } to { translate: 0 7px; } }
 @utility enter { animation: bb-rise 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
 @utility enter-fade { animation: bb-fade 220ms ease-out backwards; }

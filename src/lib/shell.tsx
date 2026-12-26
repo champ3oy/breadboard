@@ -24,7 +24,7 @@ function useTheme() {
 }
 
 /** For someone reading the docs without an account, who has no menu to find these in. */
-function Visitor() {
+export function Visitor() {
   const { dark, toggle } = useTheme(), label = dark ? 'Use light theme' : 'Use dark theme';
   return (
     <>

@@ -15,13 +15,15 @@ import { Join } from './routes/Join';
 import { Forgot, Reset } from './routes/Password';
 import { ProjectPage } from './routes/Project';
 
-const Docs = lazy(() => import('./routes/Docs'));
+const Docs = lazy(() => import('./routes/Docs')), Landing = lazy(() => import('./routes/Landing'));
 
 /** Everything but signing in and the docs needs an account. */
 function SignedIn() {
   const { state } = useSession(), { pathname, search } = useLocation();
   return state === 'in' ? <Outlet /> : <Navigate to="/signin" replace state={{ from: pathname + search }} />;
 }
+/** Your projects, or what breadboard is if you're not signed in. */
+const Front = () => (useSession().state === 'in' ? <Home /> : <Suspense><Landing /></Suspense>);
 function Root() {
   const { state } = useSession();
   if (state === 'loading') return null;
@@ -40,13 +42,14 @@ function Root() {
 initTheme();
 void start();
 const router = createBrowserRouter([{ element: <Root />, children: [
+  { path: '/', element: <Front /> },
+  { path: '/welcome', element: <Suspense><Landing /></Suspense> },
   { path: '/signin', element: <Auth mode="signin" /> },
   { path: '/signup', element: <Auth mode="signup" /> },
   { path: '/forgot', element: <Forgot /> },
   { path: '/reset/:token', element: <Reset /> },
   { path: '/docs/:page?', element: <Suspense><Docs /></Suspense> },
   { element: <SignedIn />, children: [
-    { path: '/', element: <Home /> },
     { path: '/agents', element: <Agents /> },
     { path: '/authorize', element: <Authorize /> },
     { path: '/join/:token', element: <Join /> },

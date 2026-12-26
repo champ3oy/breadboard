@@ -1,5 +1,6 @@
 import { IconFolderFilled } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
+import { dither } from '@/lib/inks';
 import { parseCircuit } from '@/model/circuits';
 import { blankPcb, type Pcb, parsePcb, syncPcb } from '@/model/pcb';
 import { kindOf, type Project } from '@/model/project';
@@ -29,7 +30,7 @@ function boardOf(project: Project): { pcb: Pcb; circuit: Circuit } | null {
 async function shoot(project: Project): Promise<Shots | null> {
   const board = boardOf(project);
   if (!board) return null;
-  const { still, dither } = await import('@/three/stage');
+  const { still } = await import('@/three/stage');
   const photo = await still(board.pcb, board.circuit, W * 4, H * 4);
   return { photo: photo.toDataURL('image/webp', 0.9), dots: dither(photo, W, H).toDataURL() };
 }

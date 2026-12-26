@@ -21,18 +21,17 @@ import { download } from '@/model/store';
 import { type Circuit, MM } from '@/model/types';
 import { Heading, IssueList } from './Inspector';
 import { ShapeIcon } from '@/lib/icons';
+import { AREA, COPPER, HOLE_IN, PAD } from './copper';
 import { PartArt } from './PartArt';
 import { DetailsPanel, Divider, Tool, ToolBar } from './ToolBar';
 import { useViewport, type View } from './useViewport';
 
 const Board3D = lazy(() => import('./Board3D'));
 
-// The colours PCB people know from KiCad. The rest are in index.css, for each theme.
-const COPPER: Record<Layer, string> = { top: '#cf2233', bottom: '#4682d8' }, LIT: Record<Layer, string> = { top: 'var(--pcb-top-lit)', bottom: 'var(--pcb-bottom-lit)' };
-const PAD: Record<Layer, string> = { top: '#dd3543', bottom: '#5a92e0' }, HOLE_IN: Record<Layer, string> = { top: '#8d1522', bottom: '#2a569b' };
+const LIT: Record<Layer, string> = { top: 'var(--pcb-top-lit)', bottom: 'var(--pcb-bottom-lit)' };
 export const SWITCH = 'relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-foreground/20 outline-none transition-colors before:absolute before:top-0.5 before:left-0.5 before:size-4 before:rounded-full before:bg-background before:transition-transform checked:bg-foreground checked:before:translate-x-4 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50';
 const SILK = 'var(--pcb-silk)';
-const LAYERS = [['top', 'Top copper', COPPER.top], ['bottom', 'Bottom copper', COPPER.bottom], ['silk', 'Printing', SILK], ['areas', 'Part areas', '#e02fd4'], ['names', 'Net names', 'var(--pcb-mark)'], ['parts', 'Parts', '#8b8d92']] as const;
+const LAYERS = [['top', 'Top copper', COPPER.top], ['bottom', 'Bottom copper', COPPER.bottom], ['silk', 'Printing', SILK], ['areas', 'Part areas', AREA], ['names', 'Net names', 'var(--pcb-mark)'], ['parts', 'Parts', '#8b8d92']] as const;
 const SHAPES = [['rectangle', 'Rectangle', IconRectangleFilled], ['round', 'Round', IconCircleFilled], ['hexagon', 'Hexagon', IconHexagonFilled], ['custom', 'Your own shape', ShapeIcon]] as const;
 const line = (points: Point[]) => `M${points.map((p) => `${p.x} ${p.y}`).join('L')}`;
 /** A track being drawn: finished stretches on other layers, and the corners so far on this one. */
@@ -302,7 +301,7 @@ export function PcbEditor({ name, initial, live, circuit, onSave }: { name: stri
                   <g key={p.id} data-part={p.id} className="cursor-grab active:cursor-grabbing">
                     <rect x={b.x} y={b.y} width={b.w} height={b.h} fill={selected.has(p.id) ? 'color-mix(in srgb, var(--pcb-mark) 10%, transparent)' : 'transparent'} stroke={selected.has(p.id) ? 'var(--pcb-mark)' : 'none'} strokeWidth={2 / view.k} />
                     {layers.parts && !defOf(p.type).footprint && <g opacity={0.8} transform={`translate(${p.x} ${p.y}) rotate(${p.rot * 90})`}><PartArt type={p.type} options={p.options} /></g>}
-                    {layers.areas && <path d={line(footprintShape(p, 2.5))} fill="none" stroke="#e02fd4" strokeWidth={0.7} className="pointer-events-none" />}
+                    {layers.areas && <path d={line(footprintShape(p, 2.5))} fill="none" stroke={AREA} strokeWidth={0.7} className="pointer-events-none" />}
                   </g>
                 );
               })}

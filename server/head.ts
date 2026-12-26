@@ -11,7 +11,7 @@ const DOCS = new Map<string, Head>(DOCS_PAGES.map((p) => [p.path, { title: `${p.
 
 export function headOf(path: string): Head {
   const at = path.replace(/(.)\/+$/, '$1');
-  if (at === '/' || at === '/signin' || at === '/signup') return HOME;
+  if (at === '/' || at === '/welcome' || at === '/signin' || at === '/signup') return HOME;
   // It says nothing of whose project it is, or its name: links get pasted where others can see.
   if (at.startsWith('/join/')) return { title: 'You’re invited to a project on breadboard', text: 'Open it to look around, or build it together.', image: 'invite', alt: 'breadboard. You’re invited to a project.' };
   return DOCS.get(at) ?? { ...HOME, title: 'breadboard', listed: undefined };
