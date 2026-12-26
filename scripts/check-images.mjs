@@ -1,5 +1,5 @@
 // node scripts/check-images.mjs <address> [boards]: what check-images.sh asks of the running images.
-const [origin, ...only] = process.argv.slice(2), boards = only.length ? only : ['arduino-uno', 'esp32-devkit', 'esp32-c3-supermini', 'pico'];
+const [origin, ...only] = process.argv.slice(2), boards = only.length ? only : ['arduino-uno', 'esp32-devkit', 'esp32c3-supermini', 'pico'];
 let cookie = '';
 const ask = async (path, body) => {
   const r = await fetch(origin + path, { method: body ? 'POST' : 'GET', headers: { 'x-breadboard': '1', 'content-type': 'application/json', cookie }, ...(body && { body: JSON.stringify(body) }) });
