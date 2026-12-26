@@ -23,18 +23,18 @@ ENV ARDUINO_DIRECTORIES_DATA=/arduino/data ARDUINO_DIRECTORIES_USER=/arduino/use
     ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS="https://espressif.github.io/arduino-esp32/package_esp32_index.json https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json" \
     BREADBOARD_EMXX=/emsdk/upstream/emscripten/em++ BREADBOARD_ONLINE=1
 RUN curl -fsSL "https://downloads.arduino.cc/arduino-cli/arduino-cli_1.5.1_Linux_$([ "$TARGETARCH" = arm64 ] && echo ARM64 || echo 64bit).tar.gz" | tar xz -C /usr/local/bin arduino-cli \
- && mkdir -p /arduino /srv && chown -R emscripten /arduino /srv /emsdk/upstream/emscripten
-USER emscripten
+ && useradd --create-home maker && mkdir -p /arduino /srv /emsdk/upstream/emscripten/cache && chown -R maker /arduino /srv /emsdk/upstream/emscripten/cache
+USER maker
 # The ESP32 tools come with every chip there is: what no board here uses is cleared away again.
 RUN arduino-cli core update-index && arduino-cli core install $CORES \
  && rm -rf /tmp/arduino-downloads /arduino/data/packages/esp32/tools/esp32s2-libs /arduino/data/packages/esp32/tools/esp32h2-libs /arduino/data/packages/esp32/tools/esp32c5-libs /arduino/data/packages/esp32/tools/esp32p4*-libs /arduino/data/packages/esp32/tools/esp32s31-libs /arduino/data/packages/esp32/tools/*gdb* /arduino/data/packages/esp32/tools/openocd*
-COPY --chown=emscripten deploy/libraries.txt /tmp/libraries.txt
+COPY --chown=maker deploy/libraries.txt /tmp/libraries.txt
 RUN arduino-cli lib update-index && tr '\n' '\0' < /tmp/libraries.txt | xargs -0 arduino-cli lib install && rm -rf /tmp/arduino-downloads
 WORKDIR /srv
-COPY --chown=emscripten package.json ./
-COPY --from=packages --chown=emscripten /srv/node_modules ./node_modules
-COPY --chown=emscripten server ./server
-COPY --chown=emscripten src ./src
+COPY --chown=maker package.json ./
+COPY --from=packages --chown=maker /srv/node_modules ./node_modules
+COPY --chown=maker server ./server
+COPY --chown=maker src ./src
 # Builds a sketch for each board ahead of time, which makes the script that runs sketches, and leaves everyone's first run quick.
 RUN node --no-warnings server/warm.ts /srv/runner.mjs
 ENV PORT=8080
