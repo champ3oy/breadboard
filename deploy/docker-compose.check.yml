@@ -1,0 +1,11 @@
+# On top of docker-compose.yml, to try images that were just built, on a computer without Dokploy. Used by scripts/check-images.sh.
+services:
+  app:
+    pull_policy: never
+    ports: ["127.0.0.1:5181:8080"]
+    environment: { BREADBOARD_ORIGIN: "http://localhost:5181" }
+    networks: !override [building, outside]
+  builder: { pull_policy: never }
+networks:
+  outside: {}
+  dokploy-network: !reset null

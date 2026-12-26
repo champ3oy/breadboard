@@ -46,4 +46,6 @@ Online it runs as two services, from `deploy/Dockerfile`:
 
 Sketches never run on the builder. The script that runs them is made with the images and served by the app: a program that wants anything else is turned down (`server/web.ts`). Uploading happens in the browser over USB (`src/lib/usb.ts`).
 
-To put it online with Dokploy: make a compose service from `deploy/docker-compose.yml`, fill in `deploy/.env.example`, add the domain to `app` on port 8080, and run `scripts/release.sh`. Libraries people can use are in `deploy/libraries.txt`.
+`server/head.ts` gives each page its title, description and share image (`public/og`), and makes the sitemap. A new docs page needs an image there.
+
+To put it online with Dokploy: make a compose service from `deploy/docker-compose.yml`, fill in `deploy/.env.example`, add the domain to `app` on port 8080, and deploy. Every push to `main` has GitHub build both images, try them together (`scripts/check-images.sh`) and push them to GHCR; the server always pulls the latest when it deploys. `scripts/release.sh` does the same from your own computer, without the checks. Libraries people can use are in `deploy/libraries.txt`.

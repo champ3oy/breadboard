@@ -1,12 +1,13 @@
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handle as arduino } from './arduino.ts';
 import { backUp } from './backup.ts';
 import { handle as cloud } from './cloud.ts';
-import { ORIGIN } from './hosted.ts';
+import { robots, sitemap, withHead } from './head.ts';
+import { ORIGIN, originOf } from './hosted.ts';
 import { data } from './session.ts';
 import { handle as simulator } from './simulator.ts';
 import { ISOLATED } from './web.ts';
@@ -24,11 +25,15 @@ async function page(req: IncomingMessage, res: ServerResponse) {
   const path = normalize(decodeURIComponent(req.url!.split('?')[0]!));
   if (path.startsWith('/api/')) { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{"error":"Not found"}'); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
-  let file = join(DIST, path), found = file.startsWith(DIST) ? await stat(file).catch(() => undefined) : undefined;
+  const say = (type: string, body: string, code = 200) => { res.writeHead(code, { 'content-type': type, 'content-length': Buffer.byteLength(body), 'cache-control': 'no-cache' }); res.end(req.method === 'HEAD' ? undefined : body); };
+  if (path === '/robots.txt') return say(TYPES['.txt']!, robots(originOf(req)));
+  if (path === '/sitemap.xml') return say('application/xml', sitemap(originOf(req)));
+  const file = join(DIST, path), found = path !== '/index.html' && file.startsWith(DIST) ? await stat(file).catch(() => undefined) : undefined;
   if (!found?.isFile()) {
     if (path.startsWith('/assets/')) { res.writeHead(404); res.end(); return; }
-    file = join(DIST, 'index.html'); found = await stat(file); // The app itself knows its pages.
+    return say(TYPES['.html']!, withHead(await readFile(join(DIST, 'index.html'), 'utf8'), path, originOf(req))); // The app itself knows its pages.
   }
+  if (path.startsWith('/og/')) res.setHeader('cross-origin-resource-policy', 'cross-origin'); // Made to be shown elsewhere.
   res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-length': found.size, 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
   if (req.method === 'HEAD') { res.end(); return; }
   createReadStream(file).on('error', () => res.destroy()).pipe(res);

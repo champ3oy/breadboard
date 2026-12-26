@@ -1,4 +1,4 @@
-# breadboard on Dokploy, from images that scripts/release.sh pushed. Dokploy's Traefik does HTTPS:
+# breadboard on Dokploy, from the images on GHCR, pulled fresh on every deploy. GitHub builds them (.github/workflows/images.yml). Dokploy's Traefik does HTTPS:
 # add a domain to the `app` service, port 8080. Variables come from Dokploy's Environment tab (see .env.example).
 services:
   app:
