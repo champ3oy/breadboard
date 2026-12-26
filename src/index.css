@@ -1,0 +1,269 @@
+/* Theme, tokens and base styles: taken from Milkbox (apps/web/src/index.css) so the two apps look alike. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  /* Floating surfaces have no borders or shadows, so in light mode they sit on a faint grey instead. */
+  --popover: oklch(0.96 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.93 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.94 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.117 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --font-heading: var(--font-sans);
+  /* The logo's face. It comes with macOS and iOS; elsewhere the nearest match is used. */
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  /* Small labels beside the pixel art. */
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  @keyframes collapsible-down {
+  from {
+    height: 0;
+    }
+  to {
+    height: var(--radix-collapsible-content-height, var(--collapsible-panel-height, auto));
+    }
+  }
+  @keyframes collapsible-up {
+  from {
+    height: var(--radix-collapsible-content-height, var(--collapsible-panel-height, auto));
+    }
+  to {
+    height: 0;
+    }
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+}
+
+/* Slim scrollbars everywhere: a rounded thumb with no track. Firefox and current Chrome use the standard
+   properties; Safari uses the ::-webkit-scrollbar ones. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 40%, transparent) transparent;
+}
+*:hover {
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 65%, transparent) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* Tailwind v4 dropped the default `cursor: pointer` on buttons, so every
+     clickable element rendered with the plain arrow. Restore it for the
+     interactive elements (skipping disabled ones, which should read as
+     inert). Anchors with href already get the pointer from the UA styles. */
+  button:not(:disabled):not([aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  [role="menuitemcheckbox"]:not([aria-disabled="true"]),
+  [role="menuitemradio"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]),
+  label[for],
+  summary {
+    cursor: pointer;
+  }
+}
+
+@custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
+
+@custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+
+/* The bench: black wires turn light on a dark sheet, and the grid stays faint in both. */
+:root { --wire-black: #3a3a3f; --grid-dot: oklch(0.87 0 0); }
+.dark { --wire-black: #b9b9c0; --grid-dot: oklch(0.29 0 0); }
+.bench { touch-action: none; user-select: none; -webkit-user-select: none; }
+.bench text { font-family: var(--font-mono); pointer-events: none; }
+
+/* The PCB: a neutral grey board on the app's own background. Copper is the same in both themes. */
+:root {
+  --pcb-sheet: var(--background); --pcb-dot: var(--grid-dot); --pcb-board: #f2f2f2; --pcb-edge: #6b6b6b; --pcb-silk: #7d6a12;
+  --pcb-mark: #171717; --pcb-mark-hole: #454545; --pcb-gap: #ffffff; --pcb-idle: #adadad; --pcb-idle-hole: #8a8a8a; --pcb-thin: #525252;
+  --pcb-top-lit: #8a0d1b; --pcb-bottom-lit: #153f86;
+}
+.dark {
+  --pcb-sheet: var(--background); --pcb-dot: var(--grid-dot); --pcb-board: #1a1a1a; --pcb-edge: #d9d9d9; --pcb-silk: #f0ec9f;
+  --pcb-mark: #ffffff; --pcb-mark-hole: #d4d4d4; --pcb-gap: #0a0a0a; --pcb-idle: #4a4a4a; --pcb-idle-hole: #333333; --pcb-thin: #cfcfcf;
+  --pcb-top-lit: #ff7a80; --pcb-bottom-lit: #9cc3ff;
+}
+
+/* The page is white. Panels beside the work sit on one light ash, and the greys inside step down from it. */
+:root { --ash: oklch(0.975 0 0); }
+.dark { --ash: oklch(0.185 0 0); }
+@utility panel {
+  --background: var(--ash);
+  --muted: color-mix(in oklab, var(--ash) 95%, var(--foreground));
+  --secondary: color-mix(in oklab, var(--ash) 94%, var(--foreground));
+  --accent: color-mix(in oklab, var(--ash) 91%, var(--foreground));
+  --muted-foreground: color-mix(in oklab, var(--ash) 36%, var(--foreground));
+  background-color: var(--ash);
+}
+
+/* The panel beside the sheet: opening and closing are one movement, with the words following the edge. */
+.side-panel { transition: width 320ms cubic-bezier(0.32, 0.72, 0, 1), translate 320ms cubic-bezier(0.32, 0.72, 0, 1), visibility 320ms; }
+.side-panel-body { transition: translate 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease-out; }
+
+/* Motion. Things arrive a little faster than they settle, and leave quicker than they came. */
+@keyframes bb-rise { from { opacity: 0; translate: 0 6px; } }
+@keyframes bb-fade { from { opacity: 0; } }
+@keyframes bb-pop { from { opacity: 0; scale: 0.82; } }
+@keyframes bb-gone { to { opacity: 0; scale: 0.88; } }
+@keyframes bb-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes bb-float { from { translate: 0 -7px; } to { translate: 0 7px; } }
+@utility enter { animation: bb-rise 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+@utility enter-fade { animation: bb-fade 220ms ease-out backwards; }
+@utility enter-pop { animation: bb-pop 260ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards; transform-box: fill-box; transform-origin: center; }
+@utility leave { animation: bb-gone 180ms ease-in forwards; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+@utility leave-fade { animation: bb-fade 180ms ease-in reverse forwards; pointer-events: none; }
+/* For a path with pathLength 1: it's drawn from one end to the other. */
+@utility draw { animation: bb-draw 420ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+/* A panel under the work: it pushes the work up as it opens, and lets it back down. */
+@utility drawer { overflow: hidden; flex-shrink: 0; transition: height 320ms cubic-bezier(0.32, 0.72, 0, 1), min-height 320ms cubic-bezier(0.32, 0.72, 0, 1), margin 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease-out; }
+/* A row that makes room for itself, and closes up again. */
+@utility row { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; transition: grid-template-rows 260ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms ease-out; }
+
+/* Changing the theme fades the whole page over. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+}

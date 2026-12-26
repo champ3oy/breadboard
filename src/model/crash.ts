@@ -1,0 +1,3 @@
+/** What a crash in a web program means, in the words the simulator uses. */
+export const crashed = (why: string) => JSON.stringify({ crash: /memory access|out of bounds|unaligned|table index/i.test(why) ? 'The code used memory it shouldn’t, such as an array past its end. A real board would restart here.'
+  : /stack|recursion/i.test(why) ? 'The code ran out of stack: a function may be calling itself without end. A real board would restart here.' : /divide|remainder/i.test(why) ? 'The code divided by zero. A real board would restart here.' : 'The code stopped with an error. A real board would restart here.' });

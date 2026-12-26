@@ -1,0 +1,41 @@
+# breadboard on Dokploy, from images that scripts/release.sh pushed. Dokploy's Traefik does HTTPS:
+# add a domain to the `app` service, port 8080. Variables come from Dokploy's Environment tab (see .env.example).
+services:
+  app:
+    image: ghcr.io/champ3oy/breadboard-app:${BREADBOARD_VERSION:-latest}
+    pull_policy: always
+    environment:
+      BREADBOARD_ORIGIN: https://${APP_HOST:?set APP_HOST}
+      BREADBOARD_BUILDER: http://breadboard-builder:8080
+      BREADBOARD_SMTP_HOST: ${SMTP_HOST:-}
+      BREADBOARD_SMTP_PORT: ${SMTP_PORT:-587}
+      BREADBOARD_SMTP_USER: ${SMTP_USER:-}
+      BREADBOARD_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      BREADBOARD_SMTP_FROM: ${SMTP_FROM:-}
+    volumes: [breadboard-data:/data]
+    expose: ["8080"]
+    labels: [traefik.docker.network=dokploy-network]
+    networks: [building, dokploy-network]
+    mem_limit: 1g
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  # It compiles code that strangers wrote, so it gets no secrets, no internet, and only so much of the server.
+  builder:
+    image: ghcr.io/champ3oy/breadboard-builder:${BREADBOARD_VERSION:-latest}
+    pull_policy: always
+    networks: { building: { aliases: [breadboard-builder] } }
+    cpus: ${BUILDER_CPUS:-2}
+    mem_limit: ${BUILDER_MEMORY:-3g}
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+networks:
+  building: { internal: true }
+  dokploy-network: { external: true }
+
+volumes:
+  breadboard-data:
