@@ -56,7 +56,7 @@ export type Pin = {
 export type Option = { id: string; label: string; choices: { value: string; label: string }[]; initial: string };
 
 /** Something that sits on a board, in mm from its top-left corner. Drawn in 2D and built in 3D from the same list. */
-export type Block = { x: number; y: number; w: number; h: number; tall: number; look: 'metal' | 'chip' | 'button' | 'light' | 'antenna'; label?: string };
+export type Block = { x: number; y: number; w: number; h: number; tall: number; look: 'metal' | 'chip' | 'button' | 'light' | 'antenna'; label?: string; round?: boolean; /** Of its sides, where that isn't its look's. */ color?: string };
 
 /** A pad in mm from the middle of the part. `hole` is drilled through it, and `slot` is that hole's length if it's a long one. */
 export type PadShape = { x: number; y: number; w: number; h: number; hole?: number; slot?: number };

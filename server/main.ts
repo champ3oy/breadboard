@@ -5,6 +5,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handle as arduino } from './arduino.ts';
 import { backUp } from './backup.ts';
+import { boardPage } from './boardPage.ts';
 import { handle as cloud } from './cloud.ts';
 import { robots, sitemap, withHead } from './head.ts';
 import { ORIGIN, originOf } from './hosted.ts';
@@ -41,7 +42,7 @@ async function page(req: IncomingMessage, res: ServerResponse) {
   createReadStream(file).on('error', () => res.destroy()).pipe(res);
 }
 
-const steps = [cloud, arduino, simulator];
+const steps = [boardPage, cloud, arduino, simulator];
 const server = createServer((req, res) => {
   for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
   if (req.url === '/health') { try { data(); res.end('ok'); } catch { res.statusCode = 500; res.end('no'); } return; }

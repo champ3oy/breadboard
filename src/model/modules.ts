@@ -28,7 +28,7 @@ const relay: PartDef = {
   size: { w: 43, h: 17.5, tall: 17 }, offset: pinAt(2, 6.2), needs: ['IN'],
   options: [{ id: 'trigger', label: 'Turns on when IN is', initial: 'high', choices: choices(['high', 'High'], ['low', 'Low']) }],
   facts: [['Supply', '5 V'], ['Contacts', '10 A at 30 V DC'], ['Mains', 'Only with training: it can kill']],
-  blocks: [{ x: 16, y: 1.2, w: 19, h: 15, tall: 15.5, look: 'metal', label: 'RELAY' }, chip(37, 1, 5.5, 15.5, undefined, 10), light(9, 2, 1.6, 1.6)],
+  blocks: [{ x: 16, y: 1.2, w: 19, h: 15, tall: 15.5, look: 'metal', label: 'RELAY', color: '#1b62c4' }, { ...chip(37, 1, 5.5, 15.5, undefined, 10), color: '#2460b4' }, light(9, 2, 1.6, 1.6)],
   pins: [...row(0, 0, 'down', 'left', [['VCC', supply(4.5, 5.5)], ['GND', gnd], ['IN', listens()]]), ...spread(row(14.9, -1.45, 'down', 'right', [['NO', metal], ['COM', metal], ['NC', metal]]), 2)],
 };
 const l298n: PartDef = {
@@ -36,7 +36,7 @@ const l298n: PartDef = {
   summary: 'Drives two motors, 2 A each', keywords: 'h-bridge dual dc stepper',
   size: { w: 43, h: 43, tall: 27 }, offset: pinAt(7, 40.5), needs: [],
   facts: [['Motor supply', '7–12 V with its 5 V jumper on'], ['Loses', 'About 2 V'], ['ENA, ENB', 'On, unless you wire them']],
-  blocks: [{ x: 13, y: 6, w: 17, h: 12, tall: 25, look: 'metal', label: 'L298N' }, chip(4, 34.5, 16.5, 7.5, undefined, 9)],
+  blocks: [chip(11.5, 1, 20, 12, undefined, 25), chip(13, 14, 17, 5, 'L298N', 4), ...[[4, 34.5, 16.5, 7.5], [0.3, 14, 7, 10.4], [35.7, 14, 7, 10.4]].map(([x, y, w, h]) => ({ ...chip(x!, y!, w!, h!, undefined, 9), color: '#2460b4' })), ...[8, 35].map((x) => ({ ...steel(x - 3.2, 25.4, 6.4, 6.4, 8), round: true }))],
   pins: [
     ...spread(row(0, 0, 'right', 'bottom', [['12V', supply(6.5, 35)], ['GND', gnd], ['5V', { kind: 'power-out', volts: 5, budget: 500 }]]), 2),
     ...row(7, 0, 'right', 'bottom', [['ENA', listens()], ['IN1', listens()], ['IN2', listens()], ['IN3', listens()], ['IN4', listens()], ['ENB', listens()]]),
@@ -91,12 +91,12 @@ const rgb: PartDef = {
   summary: 'Red, green and blue in one, each with a resistor', keywords: 'light common cathode colour',
   size: { w: 8.6, h: 8.6, tall: 8.6 }, offset: pinAt(0.5, 11),
   facts: [['Current', '20 mA for each colour'], ['Longest leg', 'Minus (–), shared']],
-  blocks: [light(1.3, 1.3, 6, 6, 7)],
+  blocks: [{ ...light(0.8, 0.8, 7, 7, 7), round: true }],
   pins: row(0, 0, 'right', 'bottom', [['R', metal], ['–', metal, 'K'], ['G', metal], ['B', metal]]),
 };
 const buzzer = (type: string, name: string, summary: string, keywords: string, facts: PartDef['facts']): PartDef => ({
   type, name, category: 'Outputs', summary, keywords, color: '#1d1e22', round: true, size: { w: 12, h: 12, tall: 9.5 }, offset: pinAt(2.2, 6), facts,
-  blocks: [steel(4.9, 4.9, 2.2, 2.2, 10)], pins: spread(row(0, 0, 'right', 'bottom', [['+', metal, '1'], ['–', metal, '2']]), 3),
+  blocks: [{ ...chip(0.1, 0.1, 11.8, 11.8, undefined, 8), round: true }], pins: spread(row(0, 0, 'right', 'bottom', [['+', metal, '1'], ['–', metal, '2']]), 3),
 });
 const passive = buzzer('buzzer', 'Buzzer (passive)', 'Plays the notes your code gives it', 'piezo speaker sound tone beep ky-006', [['Needs', 'tone() on its pin'], ['Works on', '3–5 V']]);
 const active = buzzer('buzzer-active', 'Buzzer (active)', 'Beeps by itself while it has power', 'piezo sound beep ky-012', [['Works on', '3–5 V'], ['Current', 'About 25 mA']]);
@@ -113,7 +113,7 @@ const encoder: PartDef = {
   summary: 'A knob that turns forever, and presses', keywords: 'ky-040 dial knob',
   size: { w: 26, h: 19, tall: 30 }, offset: pinAt(1.5, 4.4), needs: ['CLK', 'DT'],
   facts: [['Supply', '3.3–5 V'], ['One turn', '20 clicks']],
-  blocks: [steel(9, 3, 13, 13, 7)],
+  blocks: [steel(9, 3, 13, 13, 7), { ...chip(10.1, 4.1, 10.8, 10.8, undefined, 20), round: true }],
   pins: row(0, 0, 'down', 'left', [['CLK', speaks()], ['DT', speaks()], ['SW', speaks()], ['+', supply(3, 5.5), 'VCC'], ['GND', gnd]]),
 };
 const lcd: PartDef = {
@@ -186,7 +186,7 @@ const ds3231: PartDef = {
   summary: 'Keeps the time, even without power', keywords: 'rtc real time date i2c zs-042',
   size: { w: 38, h: 22, tall: 14 }, offset: pinAt(-2, 4.6), needs: ['SCL', 'SDA'], i2c: { address: 0x68 },
   facts: [['Supply', '3.3–5 V'], ['Talks', 'I2C'], ['Address', '0x68, the same as an MPU-6050'], ['Library', 'RTClib']],
-  blocks: [chip(9, 6, 10, 8, 'DS3231', 2.5), steel(22, 2, 15, 18, 5)],
+  blocks: [chip(9.6, 6, 8.8, 8, 'DS3231', 2.5), { ...steel(19.7, 1.2, 19.6, 19.6, 4.6), round: true }],
   pins: row(0, 0, 'down', 'left', [['32K', speaks()], ['SQW', speaks()], ['SCL', scl], ['SDA', sda], ['VCC', supply(2.5, 5.5)], ['GND', gnd]]),
 };
 const joystick: PartDef = {
@@ -194,7 +194,7 @@ const joystick: PartDef = {
   summary: 'Two directions and a press', keywords: 'thumb stick ky-023 analog game ps2',
   size: { w: 40, h: 26, tall: 32 }, offset: pinAt(-2, 7.9), needs: ['VRx', 'VRy'],
   facts: [['Supply', 'The same as your board’s logic: 3.3 or 5 V'], ['In the middle', 'About half of the supply']],
-  blocks: [steel(9, 2.5, 21, 21, 10)],
+  blocks: [chip(9, 2.5, 21, 21, undefined, 10), { ...chip(12, 5.5, 15, 15, undefined, 20), round: true }],
   pins: row(0, 0, 'down', 'left', [['GND', gnd], ['+5V', supply(3, 5.5), 'VCC'], ['VRx', speaks({ role: 'analog' })], ['VRy', speaks({ role: 'analog' })], ['SW', metal]]),
 };
 const slide: PartDef = {
@@ -217,7 +217,7 @@ const mosfet: PartDef = {
   summary: 'Switches and dims motors, strips and lamps', keywords: 'd4184 aod4184 irf520 pwm switch dimmer',
   size: { w: 34, h: 17, tall: 12 }, offset: pinAt(-2, 7.2), needs: ['PWM'],
   facts: [['Switches', '5–36 V, up to 10 A'], ['Signal', '3.3–5 V']],
-  blocks: [chip(6, 4, 6, 9, 'D4184', 2.4), chip(23, 1, 10, 15, undefined, 10)],
+  blocks: [chip(7, 2.6, 6, 3.2, undefined, 2), chip(7, 10, 6, 3.2, undefined, 2), { ...chip(23, 0.6, 10.4, 15.8, undefined, 10), color: '#3b8a50' }],
   pins: [...row(0, 0, 'down', 'left', [['PWM', listens(20)], ['GND', { ...gnd }]]),
     ...spread(row(15, -2, 'down', 'right', [['VIN+', supply(5, 36, { join: 'plus' })], ['VIN–', { ...gnd }], ['OUT+', { ...metal, join: 'plus' }], ['OUT–', metal]]), 1.6)],
 };
@@ -227,7 +227,7 @@ const diode: PartDef = {
   size: { w: 5.2, h: 2.7, tall: 2.7 }, offset: pinAt(-2.48, 1.35),
   options: [{ id: 'kind', label: 'Kind', initial: '1n4007', choices: choices(['1n4007', '1N4007'], ['1n5819', '1N5819 (Schottky)']) }],
   facts: [['Current', '1 A'], ['Stripe', 'The minus side (K)'], ['Across a motor', 'Stripe toward plus']],
-  blocks: [steel(4, 0, 0.8, 2.7, 2.8)],
+  blocks: [chip(0, 0, 5.2, 2.7, undefined, 1.4)],
   pins: spread(row(0, 0, 'right', 'bottom', [['A', { ...metal }], ['K', { ...metal }]]), 4).map((p, i) => ({ ...p, side: i ? 'right' as const : 'left' as const })),
 };
 const tp4056: PartDef = {

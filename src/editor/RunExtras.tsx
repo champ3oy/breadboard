@@ -1,4 +1,4 @@
-import { type MouseEvent, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Simulation } from '@/lib/simulator';
@@ -9,23 +9,23 @@ import { type BoardRun, fromHex, toHex } from '@/model/simulation';
 export function WebPage({ sim, board }: { sim: Simulation; board: BoardRun }) {
   const [path, setPath] = useState('/'), frame = useRef<HTMLIFrameElement>(null), { page } = board;
   const go = (to: string, form?: string) => { setPath(to); sim.visit(to, board.id, form); };
-  const from = (to: string) => { const u = new URL(to, new URL(page?.path ?? '/', 'http://board')); return u.host === 'board' ? u.pathname + u.search : undefined; };
-  /** The page can't run anything or load anything of its own. What's clicked in it is followed from here. */
-  const wire = () => {
-    const doc = frame.current?.contentDocument;
-    doc?.addEventListener('click', (e) => {
-      const at = e.target as Element, link = at.closest('a[href]'), press = at.closest<HTMLButtonElement | HTMLInputElement>('button, input[type=submit]'), form = press?.closest('form');
-      if (link) { e.preventDefault(); const to = from(link.getAttribute('href')!); if (to) go(to); }
-      if (press && form && press.type === 'submit') {
-        e.preventDefault();
-        const fields = new URLSearchParams(), data = new FormData(form);
-        data.forEach((v, k) => { if (typeof v === 'string') fields.append(k, v); });
-        if (press.name) fields.append(press.name, press.value);
-        const to = from(form.getAttribute('action') ?? page?.path ?? '/');
-        if (to) { if (form.method === 'post') go(to, fields.toString()); else go(`${to.split('?')[0]}?${fields.toString()}`); }
+  // The page runs in a frame that shares nothing with this one and has no network. What it asks for goes to the board from here.
+  useEffect(() => {
+    const hear = (e: MessageEvent) => {
+      const w = frame.current?.contentWindow, m = e.data as Record<string, unknown> | null;
+      if (!w || e.source !== w || !m || typeof m !== 'object') return;
+      const text = (k: string, most = 100_000) => (typeof m[k] === 'string' ? m[k].slice(0, most) : undefined);
+      if (m.ready && page && !page.waiting) w.postMessage({ open: page.body ?? '', path: page.path }, '*');
+      if (text('go') !== undefined) { setPath(text('go')!); sim.visit(text('go')!, board.id, text('form')); }
+      if (typeof m.ask === 'number' && text('path') !== undefined) {
+        const method = text('method', 10) ?? 'GET';
+        void sim.ask(text('path')!, board.id, { method: /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/.test(method) ? method : 'GET', body: text('body'), type: text('type', 100)?.replace(/[^\x20-\x7e]/g, '') })
+          .then((a) => w.postMessage({ answer: m.ask, ...a }, '*'));
       }
-    });
-  };
+    };
+    addEventListener('message', hear);
+    return () => removeEventListener('message', hear);
+  }, [sim, board.id, page]);
   // A page that sends you on to another one is followed, as a browser would.
   const shown = page && !page.waiting ? page : undefined, html = /html/i.test(shown?.type ?? '');
   return (
@@ -36,8 +36,7 @@ export function WebPage({ sim, board }: { sim: Simulation; board: BoardRun }) {
       </form>
       {!page ? <p className="px-1 text-sm text-muted-foreground">The code serves web pages. Press Go to open one.</p>
         : page.waiting ? <p role="status" className="px-1 text-sm text-muted-foreground">Waiting for the board to answer…</p>
-          : html && shown!.body ? <iframe ref={frame} title="The board’s page" sandbox="allow-same-origin" onLoad={wire} className="min-h-0 w-full flex-1 rounded-lg bg-white"
-            srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'">${shown!.body}`} />
+          : html && shown!.body ? <iframe key={shown!.id} ref={frame} title="The board’s page" src="/board-page" sandbox="allow-scripts allow-forms" className="min-h-0 w-full flex-1 rounded-lg bg-white" />
             : <pre className="min-h-0 flex-1 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs whitespace-pre-wrap select-text">{shown!.body || `It answered ${shown!.status}, with nothing to show.`}</pre>}
     </div>
   );

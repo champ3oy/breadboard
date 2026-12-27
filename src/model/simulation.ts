@@ -21,7 +21,7 @@ export type Look = {
 };
 /** What a phone nearby can see of a board's Bluetooth. `can` is a sum: 1 read, 2 write, 4 notify, 16 indicate, 32 write without an answer. */
 export type Radio = { name: string; found: boolean; joined: boolean; services: { id: string; values: { id: string; can: number }[] }[] };
-export type Page = { path: string; waiting: boolean; status?: number; type?: string; body?: string };
+export type Page = { /** A new one each time. */ id: number; path: string; waiting: boolean; status?: number; type?: string; body?: string };
 /** One board and the code on it. */
 export type BoardRun = {
   id: string; name: string; sketch: { id: string; name: string };
@@ -80,6 +80,13 @@ export type Host = {
   panel: (pixels: Uint16Array, size: number, light: number, square: boolean) => string;
 };
 
+export type Answer = { status: number; type: string; body: string };
+const request = (method: string, path: string, body?: string, type = 'application/x-www-form-urlencoded') => {
+  const sent = body === undefined ? '' : `Content-Type: ${type}\r\nContent-Length: ${new TextEncoder().encode(body).length}\r\n`;
+  return base64(`${method} ${path} HTTP/1.1\r\nHost: 192.168.1.50\r\nUser-Agent: breadboard\r\nAccept: */*\r\n${sent}Connection: close\r\n\r\n${body ?? ''}`);
+};
+const pathOf = (path: string) => (path.startsWith('/') ? path : `/${path}`).replace(/[^\x21-\x7e]+/g, encodeURIComponent).slice(0, 4000);
+
 /** A board with its code, in a program of its own. */
 class Runner {
   devices: Device[] = [];
@@ -90,6 +97,8 @@ class Runner {
   text = new TextDecoder();
   posting = false;
   visits = 0;
+  /** What the page that's open asked for by itself, by visit. */
+  asked = new Map<number, (answer: Answer | null) => void>();
   readonly part: Part;
   view: BoardRun;
   constructor(part: Part, view: BoardRun) { this.part = part; this.view = view; }
@@ -218,9 +227,20 @@ export class SimulationCore {
     const r = this.runner(board);
     if (!r?.run) return;
     if (!sent) this.hops = 0;
-    const to = (path.startsWith('/') ? path : `/${path}`).replace(/[^\x21-\x7e]+/g, encodeURIComponent).slice(0, 4000);
-    this.tellOf(r, { page: { path: to, waiting: true } });
-    this.send(r, `visit ${++r.visits} ${base64(`${form === undefined ? 'GET' : 'POST'} ${to} HTTP/1.1\r\nHost: 192.168.1.50\r\nUser-Agent: breadboard\r\nAccept: text/html\r\n${form === undefined ? '' : `Content-Type: application/x-www-form-urlencoded\r\nContent-Length: ${form.length}\r\n`}Connection: close\r\n\r\n${form ?? ''}`)}`);
+    const to = pathOf(path), id = ++r.visits;
+    this.tellOf(r, { page: { id, path: to, waiting: true } });
+    this.send(r, `visit ${id} ${request(form === undefined ? 'GET' : 'POST', to, form)}`);
+  }
+  /** Something the open page asks the board for by itself. Nothing comes back if the board doesn't answer. */
+  ask(path: string, board: string, { method = 'GET', body, type }: { method?: string; body?: string; type?: string } = {}): Promise<Answer | null> {
+    const r = this.runner(board);
+    if (!r?.run || r.asked.size >= 20) return Promise.resolve(null);
+    const id = ++r.visits;
+    return new Promise((done) => {
+      const end = (a: Answer | null) => { clearTimeout(late); r.asked.delete(id); done(a); }, late = setTimeout(() => end(null), 10_000);
+      r.asked.set(id, end);
+      this.send(r, `visit ${id} ${request(method, pathOf(path), body, type)}`);
+    });
   }
   /** Something done on the phone: join, leave, read, write, hear or unhear. */
   phone(what: 'join' | 'leave' | 'read' | 'write' | 'hear' | 'unhear', id?: string, hex?: string, board?: string) {
@@ -231,7 +251,7 @@ export class SimulationCore {
   private finish(error: string | null) {
     this.abort?.abort();
     this.abort = this.solve = this.circuit = null;
-    for (const r of this.runners) { r.run = null; r.outbox = []; r.view = { ...r.view, phase: 'ended' }; }
+    for (const r of this.runners) { r.run = null; r.outbox = []; for (const end of [...r.asked.values()]) end(null); r.view = { ...r.view, phase: 'ended' }; }
     for (const m of [this.looks, this.panels]) m.clear();
     for (const id of this.controls.keys()) this.letGo(id);
     this.say({ phase: 'ended', error, boards: this.runners.map((r) => r.view) });
@@ -239,6 +259,7 @@ export class SimulationCore {
   /** One board stopped. The rest carry on without it, as they would on a table. */
   private end(r: Runner, error: string) {
     r.run = null;
+    for (const stop of [...r.asked.values()]) stop(null);
     r.pins.clear();
     this.tellOf(r, { phase: 'ended', error });
     if (this.runners.every((x) => x.view.phase === 'ended')) this.finish(error);
@@ -282,7 +303,9 @@ export class SimulationCore {
     if (m.wire !== undefined) this.carry(r, m);
     if (m.wired !== undefined) { const from = this.runners[Math.floor(m.wired / 1e8)]; if (from) this.send(from, `wired ${m.wired % 1e8} 1 ${m.data ?? ''}`); }
     if (m.serves !== undefined) this.tellOf(r, { serves: true });
-    if (m.visited !== undefined && m.visited === r.visits && r.view.page) {
+    const asker = m.visited === undefined ? undefined : r.asked.get(m.visited);
+    if (asker) { const { status = 0, type = 'text/plain', body = '' } = answerOf(bytes(m.data!)); asker(status ? { status, type, body } : null); }
+    if (m.visited !== undefined && m.visited === r.view.page?.id) {
       const { to, ...page } = answerOf(bytes(m.data!));
       this.tellOf(r, { page: { ...r.view.page, ...page, waiting: false } });
       if (to?.startsWith('/') && page.status! >= 300 && page.status! < 400 && ++this.hops < 6) this.visit(to, r.part.id, undefined, true); // Sent on to another page.

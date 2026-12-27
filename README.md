@@ -2,7 +2,7 @@
 
 **Build the whole device before you buy a single part.**
 
-breadboard is a workspace for prototyping electronics in your browser. Wire up real parts, write the code, watch it run, then design the PCB and the 3D-printed case around it. It all lives in one project, so each step builds on the one before.
+breadboard is a workspace for prototyping electronics in your browser. Wire up real parts, write the code, watch it run, then design the PCB and everything you 3D-print around it. It all lives in one project, so each step builds on the one before.
 
 ![A weather station running in breadboard: an ESP32 reads a temperature sensor, draws it on a small screen and lights an LED](docs/screenshot.png)
 
@@ -18,9 +18,9 @@ breadboard is a workspace for prototyping electronics in your browser. Wire up r
 
 **Design the PCB.** Turn the circuit into a board in any shape. Arrange the parts, route the tracks, pour a ground fill and see it in 3D. Then download the Gerber files a factory asks for.
 
-**Print the case.** Get a box that fits your board, with openings for its screen, lights and USB port, ready to print as STL files.
+**Print the rest.** Model anything you can 3D-print, from a bracket to a whole robot, with the real motors, sensors and boards in place to see that it fits. Or get a box that fits your board, with openings for its screen, lights and USB port, ready to print as STL files.
 
-**Build with an AI.** Connect Claude Code or another agent over MCP. It can wire circuits, write and test code, lay out boards and redesign cases while you watch, and you can undo what it does.
+**Build with an AI.** Connect Claude Code or another agent over MCP. It can wire circuits, write and test code, lay out boards and design 3D models while you watch, and you can undo what it does.
 
 **Work together.** Invite people to a project, to edit it or only to look.
 

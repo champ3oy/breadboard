@@ -26,6 +26,7 @@ const LOOK = {
 const SPRITES = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
 <symbol id="bb-circuit" viewBox="0 0 16 16"><path d="M3.5 4v2.5A1.5 1.5 0 0 0 5 8h6a1.5 1.5 0 0 1 1.5 1.5V12" fill="none" stroke="#3e8ef7" stroke-width="1.6"/><circle cx="3.5" cy="3.5" r="2" fill="#3e8ef7"/><circle cx="12.5" cy="12.5" r="2" fill="#3e8ef7"/></symbol>
 <symbol id="bb-pcb" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="2.5" fill="#30a46c"/><path d="M5 5v3l3 3h3M8 5h3v2" fill="none" stroke="#fff" stroke-width="1.2"/><circle cx="5" cy="5" r="1.2" fill="#fff"/><circle cx="11" cy="11" r="1.2" fill="#fff"/></symbol>
+<symbol id="bb-model" viewBox="0 0 16 16"><path d="M8 1 14.200 4.500 8 8 1.800 4.500z" fill="#a9b7ff"/><path d="M1.800 5.400 7.500 8.700v6.100L1.800 11.500z" fill="#6d7df0"/><path d="M14.200 5.400 8.500 8.700v6.100l5.700-3.300z" fill="#8593f7"/></symbol>
 <symbol id="bb-case" viewBox="0 0 16 16"><path d="M8 1.300 14 4.300 8 7.300 2 4.300z" fill="#f0a35e"/><path d="M1.500 5.400 7.400 8.300v6.400L1.500 11.700z" fill="#d9803a"/><path d="M14.500 5.400 8.600 8.300v6.400l5.900-3z" fill="#e8914a"/></symbol>
 
 <symbol id="bb-folder" viewBox="0 0 16 16"><path d="M1.5 4A1.5 1.5 0 0 1 3 2.5h3.1a1.5 1.5 0 0 1 1.06.44l1.06 1.06H13A1.5 1.5 0 0 1 14.500 5.500v6.500a1.500 1.500 0 0 1-1.500 1.500H3A1.500 1.500 0 0 1 1.500 12z" fill="#8b9bb4"/></symbol>
@@ -73,7 +74,7 @@ export function FileTree({ paths, open, canMakePcb, locked = false, onOpen, onPi
       [data-type='item'] { transition: background-color 160ms, color 160ms; animation: bb-row 200ms ease-out backwards; }
       @keyframes bb-row { from { opacity: 0; translate: 0 -4px; } }
       @media (prefers-reduced-motion: reduce) { [data-type='item'] { transition: none; animation: none; } }`,
-    icons: { set: 'complete', spriteSheet: SPRITES, folder: { open: 'bb-folder-open', closed: 'bb-folder' }, byFileExtension: { circuit: 'bb-circuit', pcb: 'bb-pcb', case: 'bb-case', ino: 'file-tree-builtin-cpp' } },
+    icons: { set: 'complete', spriteSheet: SPRITES, folder: { open: 'bb-folder-open', closed: 'bb-folder' }, byFileExtension: { circuit: 'bb-circuit', pcb: 'bb-pcb', case: 'bb-case', model: 'bb-model', ino: 'file-tree-builtin-cpp' } },
     onSelectionChange: (selected) => {
       const path = selected.at(-1);
       if (!showing.current && path) now.current.onPick(path);
@@ -149,6 +150,7 @@ export function FileTree({ paths, open, canMakePcb, locked = false, onOpen, onPi
               <DropdownMenuItem className="rounded-lg" onSelect={done(() => onCreate('code', within))}>New code</DropdownMenuItem>
               <DropdownMenuItem className="rounded-lg" disabled={!canMakePcb} onSelect={done(() => onCreate('pcb', within))}>New PCB</DropdownMenuItem>
               <DropdownMenuItem className="rounded-lg" disabled={!canMakeCase} onSelect={done(() => onCreate('case', within))}>New case</DropdownMenuItem>
+              <DropdownMenuItem className="rounded-lg" onSelect={done(() => onCreate('model', within))}>New 3D model</DropdownMenuItem>
               <DropdownMenuItem className="rounded-lg" onSelect={done(() => onCreate('folder', within))}>New folder</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem className="rounded-lg" onSelect={done(() => model.startRenaming(item.path))}>Rename</DropdownMenuItem>

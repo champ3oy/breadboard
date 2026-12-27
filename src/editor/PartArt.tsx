@@ -2,22 +2,25 @@ import { memo, type ReactNode, useMemo } from 'react';
 import { type Simulation, useLook } from '@/lib/simulator';
 import { defOf } from '@/model/catalog';
 import { localBox } from '@/model/geometry';
-import { type Block, MM, type Part, PITCH, type Pin } from '@/model/types';
+import { MM, type Part, PITCH, type Pin } from '@/model/types';
+import { chipFace, FACES } from './partFaces';
+import { Board, BODY as CHIP, EDGE, GOLD, INK, Lead, PALE, SHADE, STEEL as SILVER, T, Tact, Trimmer } from './partKit';
 
-const GOLD = '#d9b45b', SILVER = '#c9ccd1', CHIP = '#1d1e22', INK = '#f4f4f5';
 const LED_COLORS: Record<string, string> = { red: '#e5484d', yellow: '#f0b429', green: '#30a46c', blue: '#3e8ef7', white: '#e9ecf1' };
 const BANDS = ['#1d1e22', '#7a4a24', '#d13b3b', '#ee7d27', '#e9c22e', '#3f9a56', '#3a6fd0', '#8453b8', '#8b8d92', '#f5f5f5'];
 
 /** Pin labels, printed on the board beside each hole. */
-function Labels({ pins, color = INK, size = 8 }: { pins: Pin[]; color?: string; size?: number }) {
+type Body = { x: number; y: number; w: number; h: number };
+function Labels({ pins, color = INK, size = 8, body: b, past }: { pins: Pin[]; color?: string; size?: number; body?: Body; past?: (p: Pin) => number }) {
   return pins.map((p) => {
-    const x = p.x * PITCH, y = p.y * PITCH;
+    // On a pin that sticks out, the name starts where the board does.
+    const x = b ? Math.min(b.x + b.w + 5, Math.max(b.x - 5, p.x * PITCH)) : p.x * PITCH, y = b ? Math.min(b.y + b.h + 5, Math.max(b.y - 5, p.y * PITCH)) : p.y * PITCH;
     if (p.side === 'left' || p.side === 'right') {
       const s = p.side === 'left' ? 1 : -1;
-      return <text key={p.id} x={x + s * 10} y={y} fill={color} fontSize={size} textAnchor={s > 0 ? 'start' : 'end'} dominantBaseline="central">{p.label}</text>;
+      return <text key={p.id} x={x + s * (10 + (past?.(p) ?? 0) * MM)} y={y} fill={color} fontSize={size} textAnchor={s > 0 ? 'start' : 'end'} dominantBaseline="central">{p.label}</text>;
     }
     const s = p.side === 'top' ? 1 : -1;
-    return <text key={p.id} transform={`translate(${x} ${y + s * 10}) rotate(-90)`} fill={color} fontSize={size} textAnchor={s > 0 ? 'end' : 'start'} dominantBaseline="central">{p.label}</text>;
+    return <text key={p.id} transform={`translate(${x} ${y + s * (10 + (past?.(p) ?? 0) * MM)}) rotate(-90)`} fill={color} fontSize={size} textAnchor={s > 0 ? 'end' : 'start'} dominantBaseline="central">{p.label}</text>;
   });
 }
 
@@ -25,25 +28,11 @@ const Pads = ({ pins, square = false }: { pins: Pin[]; square?: boolean }) => pi
   ? <rect key={p.id} x={p.x * PITCH - 5} y={p.y * PITCH - 5} width={10} height={10} rx={2} fill="#2b2c31" stroke="#54565d" strokeWidth={1} />
   : <circle key={p.id} cx={p.x * PITCH} cy={p.y * PITCH} r={4.6} fill="#26272b" stroke={GOLD} strokeWidth={2.4} />));
 
-const Chip = ({ x, y, w, h, label }: { x: number; y: number; w: number; h: number; label?: string }) => (
-  <g>
-    <rect x={x} y={y} width={w} height={h} rx={2} fill={CHIP} />
-    {label && <text x={x + w / 2} y={y + h / 2} fill="#9a9ca3" fontSize={7} textAnchor="middle" dominantBaseline="central">{label}</text>}
-  </g>
-);
-
-/** Something on a board that's described by a list, in its place. */
-function OnBoard({ block: o, x, y }: { block: Block; x: number; y: number }) {
-  const at = { x: x + o.x * MM, y: y + o.y * MM, width: o.w * MM, height: o.h * MM, rx: 2 };
-  const fill = { metal: SILVER, chip: CHIP, button: SILVER, light: INK, antenna: '#c8553d' }[o.look];
-  return (
-    <g>
-      <rect {...at} fill={fill} />
-      {o.look === 'button' && <circle cx={at.x + at.width / 2} cy={at.y + at.height / 2} r={Math.min(at.width, at.height) * 0.3} fill={CHIP} />}
-      {o.label && <text x={at.x + at.width / 2} y={at.y + at.height / 2} fill={o.look === 'chip' ? '#c9ccd1' : '#55575e'} fontSize={o.look === 'chip' ? 11 : 17} fontWeight={600} textAnchor="middle" dominantBaseline="central">{o.label}</text>}
-    </g>
-  );
-}
+/** Pins that stick out past the body, as they do on a header. */
+const Prongs = ({ pins, body: b }: { pins: Pin[]; body: Body }) => pins.map((p) => {
+  const x = p.x * PITCH, y = p.y * PITCH, to = { x: Math.min(b.x + b.w - 3, Math.max(b.x + 3, x)), y: Math.min(b.y + b.h - 3, Math.max(b.y + 3, y)) };
+  return (x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h) && <g key={p.id}><path d={`M${x} ${y}L${to.x} ${to.y}`} stroke="#9a7a2e" strokeWidth={5.4} /><path d={`M${x} ${y}L${to.x} ${to.y}`} stroke={GOLD} strokeWidth={3.6} /></g>;
+});
 
 const hexBytes = (hex = '') => (hex.match(/../g) ?? []).map((h) => parseInt(h, 16));
 /** An LED at a small part of its power still looks bright. */
@@ -53,7 +42,7 @@ const STROKES = ['M.7 0H3.8', 'M4.3 .5V3.5', 'M4.1 4.5V7.5', 'M.3 8H3.4', 'M0 4.
 
 /** What a module shows while the code runs, over the drawing of it, in mm from its corner. */
 function Showing({ type, options: o }: { type: string; options: Record<string, string> }): ReactNode {
-  const data = hexBytes(o.data), blocks = defOf(type).blocks!, live = o.data !== undefined;
+  const data = hexBytes(o.data), blocks = defOf(type).blocks ?? [], live = o.data !== undefined;
   switch (type) {
     case 'ws2812-strip': case 'ws2812-ring': case 'ws2812b-chip': return live && Array.from({ length: data.length / 3 }, (_, i) => {
       const at = blocks[i] ?? { x: 0, y: 0, w: 5, h: 5 }, [r, g, b] = data.slice(i * 3) as [number, number, number], cx = at.x + at.w / 2, cy = at.y + at.h / 2;
@@ -86,7 +75,8 @@ function Showing({ type, options: o }: { type: string; options: Record<string, s
     case 'st7789': return !!o.screen && <image href={o.screen} x={9} y={3.2} width={24.6} height={24.6} />;
     case 'relay': return o.on && <circle cx={9.8} cy={2.8} r={1.7} fill="#ff5147" />;
     case 'dc-motor': {
-      const v = Number(o.volts ?? 0), on = Math.abs(v) >= 0.5;
+      if (o.volts === undefined) return null;
+      const v = Number(o.volts), on = Math.abs(v) >= 0.5;
       return <g transform="translate(13.5 10)"><g className={on ? 'animate-spin motion-reduce:animate-none' : undefined} style={{ transformBox: 'fill-box', transformOrigin: 'center', animationDuration: on ? `${Math.max(0.25, 3 / Math.abs(v)).toFixed(2)}s` : undefined, animationDirection: v < 0 ? 'reverse' : undefined }}><circle r={5.5} fill="#8b8d92" /><path d="M-4.4 0H4.4" stroke={INK} strokeWidth={1.4} strokeLinecap="round" /></g></g>;
     }
     case 'stepper': {
@@ -104,19 +94,31 @@ function Showing({ type, options: o }: { type: string; options: Record<string, s
   }
 }
 
+/** Loose parts too small to have names by their pins. */
+const BARE = new Set(['ds18b20', 'ldr', 'npn', 'diode', 'rgb-led', 'buzzer', 'buzzer-active', 'slide-switch', 'dc-motor', 'keypad']);
+/** Names of screw terminals go past the screws, this many mm further in. */
+const PAST: Record<string, (p: Pin) => number> = {
+  l298n: (p) => (p.side === 'bottom' ? (p.x < 5 ? 5.2 : 0) : 4.6),
+  relay: (p) => (p.side === 'right' ? 4 : 0),
+};
+const LARGE = new Set(['esp32-devkit', 'arduino-uno', 'hc-sr04', 'soil']);
 /** The part from above, in its own coordinates and to scale. */
 function draw(type: string, options: Record<string, string>): ReactNode {
   const def = defOf(type), { pins } = def, b = localBox(def);
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-  const board = (fill: string, r = 4) => <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={r} fill={fill} />;
-  const hole = (x: number, y: number, r = 1.5 * MM) => <circle cx={x} cy={y} r={r} fill="var(--background)" stroke={GOLD} strokeWidth={1.6} />;
-
-  if (def.blocks) return (
+  const w = b.w / MM, h = b.h / MM;
+  /** Something drawn in mm from the body's corner. */
+  const mm = (inside: ReactNode) => <g transform={`translate(${b.x} ${b.y}) scale(${MM})`}>{inside}</g>;
+  const face = def.footprint ? chipFace : FACES[type];
+  if (face) return (
     <>
-      {board(def.color!)}
-      {def.blocks.map((o, i) => <OnBoard key={i} block={o} x={b.x} y={b.y} />)}
-      <g transform={`translate(${b.x} ${b.y}) scale(${MM})`}><Showing type={type} options={options} /></g>
-      <Pads pins={pins} /><Labels pins={pins} size={7} />
+      <Prongs pins={pins} body={b} />
+      {type === 'dht22' && pins.map((p) => <rect key={p.id} x={p.x * PITCH - 1.8} y={b.y + b.h} width={3.6} height={-(b.y + b.h) + 4} fill={SILVER} />)}
+      {mm(<>{face(w, h, def)}<Showing type={type} options={options} /></>)}
+      <Pads pins={pins} square={type === 'arduino-uno'} />
+      {type === 'dht22' ? <Labels pins={pins.map((p) => ({ ...p, y: p.y - 0.75 }))} color="#55575e" size={7} />
+        : type === 'pir' ? <Labels pins={[{ ...pins[0]!, side: 'right' }, { ...pins[2]!, side: 'left' }]} size={7} />
+          : !BARE.has(type) && <Labels pins={pins} size={LARGE.has(type) ? 8 : 7} body={b} past={PAST[type]} color={def.look === 'metal' || type === 'jst-battery' ? '#4b4e56' : undefined} />}
     </>
   );
 
@@ -138,42 +140,6 @@ function draw(type: string, options: Record<string, string>): ReactNode {
   }
 
   switch (type) {
-    case 'esp32-devkit': return (
-      <>
-        {board('#26272c')}
-        <rect x={cx - 9 * MM} y={b.y} width={18 * MM} height={6 * MM} fill="#17181b" />
-        <path d={`M${cx - 7 * MM} ${b.y + 5 * MM}v${-3.6 * MM}h${2.4 * MM}v${2.4 * MM}h${2.4 * MM}v${-2.4 * MM}h${2.4 * MM}v${2.4 * MM}h${2.4 * MM}v${-2.4 * MM}h${3.6 * MM}`} fill="none" stroke={GOLD} strokeWidth={2} />
-        <rect x={cx - 8 * MM} y={b.y + 6.5 * MM} width={16 * MM} height={18 * MM} rx={2} fill={SILVER} />
-        <text x={cx} y={b.y + 13.5 * MM} fill="#55575e" fontSize={11} fontWeight={600} textAnchor="middle">ESP32</text>
-        <text x={cx} y={b.y + 16 * MM} fill="#74767d" fontSize={7} textAnchor="middle">WROOM-32</text>
-        <Chip x={cx - 18} y={b.y + 30 * MM} w={36} h={36} label="USB" />
-        <rect x={cx - 4 * MM} y={b.y + b.h - 5.4 * MM} width={8 * MM} height={6 * MM} rx={2} fill={SILVER} />
-        {[-1, 1].map((s) => <g key={s}><rect x={cx + s * 7 * MM - 9} y={b.y + 44 * MM} width={18} height={14} rx={2} fill={SILVER} /><circle cx={cx + s * 7 * MM} cy={b.y + 44 * MM + 7} r={4} fill={CHIP} /></g>)}
-        <Pads pins={pins} /><Labels pins={pins} />
-      </>
-    );
-    case 'pico': case 'pico-w': return (
-      <>
-        {board('#1f7a4d')}
-        <rect x={cx - 4 * MM} y={b.y - 1.3 * MM} width={8 * MM} height={5.6 * MM} rx={2} fill={SILVER} />
-        <Chip x={cx - 3.5 * MM} y={cy - 3.5 * MM} w={7 * MM} h={7 * MM} label="RP2040" />
-        {type === 'pico-w' && <><rect x={cx - 5 * MM} y={cy + 6 * MM} width={10 * MM} height={10 * MM} rx={2} fill={SILVER} /><text x={cx} y={cy + 11 * MM} fill="#55575e" fontSize={8} fontWeight={600} textAnchor="middle" dominantBaseline="central">Pico W</text></>}
-        <rect x={cx - 2 * MM} y={b.y + 10 * MM} width={4 * MM} height={3.4 * MM} rx={2} fill={INK} />
-        <Pads pins={pins} /><Labels pins={pins} size={7} />
-      </>
-    );
-    case 'arduino-uno': return (
-      <>
-        {board('#0f7f8c', 6)}
-        <rect x={b.x - 6 * MM} y={b.y + 9.5 * MM} width={16 * MM} height={12 * MM} rx={2} fill={SILVER} />
-        <rect x={b.x - 1.8 * MM} y={b.y + 41 * MM} width={13.5 * MM} height={9 * MM} rx={2} fill={CHIP} />
-        <text x={b.x + 33 * MM} y={b.y + 21 * MM} fill={INK} fontSize={22} fontWeight={700} textAnchor="middle">UNO</text>
-        <text x={b.x + 33 * MM} y={b.y + 24.5 * MM} fill={INK} fontSize={8} textAnchor="middle" opacity={0.8}>ARDUINO R3</text>
-        <Chip x={b.x + 29 * MM} y={b.y + 32 * MM} w={35 * MM} h={7 * MM} label="ATMEGA328P" />
-        <rect x={b.x + 5 * MM} y={b.y + 2.4 * MM} width={6 * MM} height={5 * MM} rx={2} fill={SILVER} /><circle cx={b.x + 8 * MM} cy={b.y + 4.9 * MM} r={6} fill="#d13b3b" />
-        <Pads pins={pins} square /><Labels pins={pins} />
-      </>
-    );
     case 'breadboard-half': case 'breadboard-full': {
       const columns = pins.filter((p) => p.id.startsWith('a')), right = columns.at(-1)!.x * PITCH;
       const square = (p: Pin) => `M${p.x * PITCH - 3} ${p.y * PITCH - 3}h6v6h-6z`;
@@ -189,70 +155,14 @@ function draw(type: string, options: Record<string, string>): ReactNode {
         </>
       );
     }
-    case 'bme280': return (
-      <>
-        {board('#6b4aa8')}
-        <rect x={cx + 4} y={b.y + 9} width={2.5 * MM} height={2.5 * MM} rx={2} fill={SILVER} /><circle cx={cx + 9} cy={b.y + 14} r={1.6} fill={CHIP} />
-        <text x={b.x + 8} y={b.y + 21} fill={INK} fontSize={9} fontWeight={600}>BME280</text>
-        <Pads pins={pins} /><Labels pins={pins} size={7} />
-      </>
-    );
-    case 'mpu6050': return (
-      <>
-        {board('#2d62b8')}
-        {hole(b.x + 3 * MM, b.y + 3 * MM)}{hole(b.x + b.w - 3 * MM, b.y + 3 * MM)}
-        <Chip x={cx - 2 * MM} y={b.y + 4 * MM} w={4 * MM} h={4 * MM} />
-        <text x={cx} y={b.y + 18} fill={INK} fontSize={8} fontWeight={600} textAnchor="middle">MPU-6050</text>
-        <Pads pins={pins} /><Labels pins={pins} size={7} />
-      </>
-    );
-    case 'dht22': return (
-      <>
-        <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={5} fill="#eceef1" stroke="#c9ccd1" />
-        {Array.from({ length: 6 }, (_, r) => Array.from({ length: 3 }, (_, c) => <rect key={`${r}${c}`} x={b.x + 14 + c * 32} y={b.y + 16 + r * 17} width={26} height={8} rx={3} fill="#a9adb5" />))}
-        <text x={cx} y={b.y + 138} fill="#55575e" fontSize={11} fontWeight={600} textAnchor="middle">DHT22</text>
-        {pins.map((p) => <rect key={p.id} x={p.x * PITCH - 1.8} y={b.y + b.h} width={3.6} height={-(b.y + b.h) + 4} fill={SILVER} />)}
-        <Pads pins={pins} />
-        <Labels pins={pins.map((p) => ({ ...p, y: p.y - 0.75 }))} color="#55575e" size={7} />
-      </>
-    );
-    case 'hc-sr04': return (
-      <>
-        {board('#2563b0')}
-        {[-1, 1].map((s) => (
-          <g key={s}>
-            <circle cx={cx + s * 13 * MM} cy={cy} r={8 * MM} fill={SILVER} /><circle cx={cx + s * 13 * MM} cy={cy} r={6.4 * MM} fill="#3b3d43" />
-            <circle cx={cx + s * 13 * MM} cy={cy} r={4.6 * MM} fill="none" stroke="#62656d" strokeWidth={1.5} strokeDasharray="3 3" />
-          </g>
-        ))}
-        <text x={cx} y={b.y + 16} fill={INK} fontSize={8} fontWeight={600} textAnchor="middle">HC-SR04</text>
-        <Pads pins={pins} /><Labels pins={pins} />
-      </>
-    );
-    case 'pir': return (
-      <>
-        {board('#23804f')}
-        <circle cx={cx} cy={cy - 8} r={10 * MM} fill="#f3f4f6" stroke="#d3d6db" strokeWidth={1.5} />
-        {[7.2, 4.4, 1.8].map((r) => <circle key={r} cx={cx} cy={cy - 8} r={r * MM} fill="none" stroke="#d3d6db" strokeWidth={1.5} />)}
-        <Pads pins={pins} />
-        <Labels pins={[{ ...pins[0]!, side: 'right' }, { ...pins[2]!, side: 'left' }]} size={7} />
-      </>
-    );
-    case 'soil': return (
-      <>
-        <path d={`M${b.x + 4} ${b.y}H${b.x + b.w - 4}Q${b.x + b.w} ${b.y} ${b.x + b.w} ${b.y + 4}V${b.y + b.h - 60}L${cx} ${b.y + b.h}L${b.x} ${b.y + b.h - 60}V${b.y + 4}Q${b.x} ${b.y} ${b.x + 4} ${b.y}Z`} fill="#26272c" />
-        <path d={`M${b.x + 8} ${b.y + 32 * MM}H${b.x + b.w - 8}V${b.y + b.h - 62}L${cx} ${b.y + b.h - 10}L${b.x + 8} ${b.y + b.h - 62}Z`} fill="#33353b" />
-        <path d={`M${b.x} ${b.y + 30 * MM}H${b.x + b.w}`} stroke={INK} strokeWidth={1.5} />
-        <Chip x={cx - 14} y={b.y + 14 * MM} w={28} h={20} />
-        <text x={cx} y={b.y + 60 * MM} fill="#a5a8af" fontSize={9} textAnchor="middle">SOIL</text>
-        <Pads pins={pins} /><Labels pins={pins} />
-      </>
-    );
     case 'oled': return (
       <>
-        {board('#1f4e9c')}
-        {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => <g key={`${x}${y}`}>{hole(b.x + (x ? b.w - 2.2 * MM : 2.2 * MM), b.y + (y ? b.h - 2.2 * MM : 2.2 * MM), 1.1 * MM)}</g>)}
-        <rect x={b.x + 3} y={b.y + 6.2 * MM} width={b.w - 6} height={16 * MM} rx={2} fill="#0c0d10" />
+        {mm(<>
+          <Board x={0} y={0} w={w} h={h} c="#17408a" holes={[[2.2, 2.2], [w - 2.2, 2.2], [2.2, h - 2.2], [w - 2.2, h - 2.2]]} hole={1.1} />
+          <rect x={0.35} y={5.6} width={w - 0.7} height={17.4} rx={0.4} fill="#08090b" /><rect x={1.2} y={6.4} width={w - 2.4} height={13.4} rx={0.2} fill="#101216" /><path d={`M${w * 0.55} 6.4H${w * 0.78}L${w * 0.5} 19.8H${w * 0.27}Z`} fill="#fff" fillOpacity={0.045} />
+          <rect x={w / 2 - 6} y={22.6} width={12} height={3.2} fill="#c98a3a" fillOpacity={0.85} />{Array.from({ length: 9 }, (_, i) => <path key={i} d={`M${w / 2 - 5 + i * 1.25} 22.8V25.6`} stroke="#7a4c17" strokeWidth={0.3} />)}
+          <T x={w / 2 - 6.2} y={26.9} s={0.8} a="start">0.96″ 128 × 64</T>
+        </>)}
         {options.screen === undefined ? <>
           <text x={b.x + 14} y={b.y + 12.5 * MM} fill="#8fd3ff" fontSize={15} fontWeight={600}>21.4°C</text>
           <text x={b.x + 14} y={b.y + 17.5 * MM} fill="#8fd3ff" fontSize={10}>48% RH</text>
@@ -279,67 +189,99 @@ function draw(type: string, options: Record<string, string>): ReactNode {
         </>
       );
     }
-    case 'servo': return (
-      <>
-        <rect x={b.x - 4} y={cy - 5 * MM} width={b.w + 8} height={10 * MM} rx={3} fill="#2c62b4" />
-        <rect x={b.x + 14} y={b.y} width={b.w - 28} height={b.h} rx={4} fill="#3b7bdc" />
-        <circle cx={b.x + b.w * 0.68} cy={cy} r={5 * MM} fill="#3370cc" />
-        <g transform={`translate(${b.x + b.w * 0.68} ${cy})`}><g style={options.angle === undefined ? undefined : { transform: `rotate(${Number(options.angle) - 90}deg)`, transition: 'transform 150ms linear' }}><rect x={-6} y={-44} width={12} height={88} rx={6} fill="#f3f4f6" />{options.angle !== undefined && <circle cy={-36} r={3} fill="#9a9ca3" />}</g></g><circle cx={b.x + b.w * 0.68} cy={cy} r={8} fill={SILVER} />
-        {['#7a4a24', '#d13b3b', '#ee7d27'].map((c, i) => <path key={c} d={`M0 ${i * PITCH}H${b.x + 16}`} stroke={c} strokeWidth={4} />)}
-        <Pads pins={pins} square />
-        {pins.map((p) => <text key={p.id} x={b.x + 18} y={p.y * PITCH} fill={INK} fontSize={8} dominantBaseline="central">{p.label}</text>)}
-      </>
-    );
-    case 'resistor': {
-      const ohms = options.ohms ?? '220';
-      const colors = [BANDS[Number(ohms[0])]!, BANDS[Number(ohms[1])]!, BANDS[ohms.length - 2]!, GOLD];
+    case 'servo': {
+      const x = b.w * 0.68 / MM, y = h / 2;
       return (
         <>
-          <path d={`M0 0H${4 * PITCH}`} stroke={SILVER} strokeWidth={3} />
-          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={8} fill="#e6cfa4" stroke="#c9ad78" />
-          {colors.map((c, i) => <rect key={i} x={b.x + 7 + i * 9 + (i === 3 ? 3 : 0)} y={b.y + 0.5} width={4.5} height={b.h - 1} fill={c} />)}
+          {['#7a4a24', '#d13b3b', '#ee7d27'].map((c, i) => <Lead key={c} d={`M0 ${i * PITCH}H${b.x + 6}Q${b.x + 14} ${i * PITCH} ${b.x + 20} ${cy + (i - 1) * 9}`} c={c} w={7} />)}
+          <rect x={-8} y={-9} width={17} height={2 * PITCH + 18} rx={2.5} fill="#17181b" /><path d={`M-6 -7H7`} stroke="#fff" strokeOpacity={0.2} strokeWidth={1.4} />
+          {mm(<>
+            <path d={`M-4.6 1.4H${w + 4.6}V${h - 1.4}H-4.6Z`} transform={`translate(${w / 2} 0) scale(.86 1) translate(${-w / 2} 0)`} fill="#1c4f9f" />
+            <rect x={-2.2} y={1.2} width={w + 4.4} height={h - 2.4} rx={0.5} fill="#2560b8" />{[-1.1, w + 1.1].map((q) => <g key={q}><circle cx={q} cy={y} r={0.85} fill="var(--background)" stroke="#16438a" strokeWidth={0.25} /></g>)}
+            <rect x={0.6} y={0} width={w - 1.2} height={h} rx={0.5} fill="#2f72d2" /><path d={`M.9 ${h - 0.3}V.3H${w - 0.9}`} fill="none" stroke="#fff" strokeOpacity={0.4} strokeWidth={0.3} /><rect x={1.5} y={0.9} width={w - 3} height={h - 1.8} rx={0.3} fill="none" stroke="#1c4f9f" strokeWidth={0.2} />
+            {[1.4, w - 1.4].flatMap((q) => [1.1, h - 1.1].map((r) => <circle key={`${q}${r}`} cx={q} cy={r} r={0.5} fill="#1c4f9f" />))}
+            <T x={6.2} y={2} s={1.3} b>SG90</T>{pins.map((p, i) => <T key={p.id} x={1.6} y={3.56 + i * 2.54} s={1} a="start">{p.label}</T>)}
+            <circle cx={x} cy={y} r={5.9} fill="#2766c2" /><circle cx={x - 5.6} cy={y} r={2.6} fill="#2766c2" /><circle cx={x} cy={y} r={5.9} fill="none" stroke="#fff" strokeOpacity={0.25} strokeWidth={0.25} />
+          </>)}
+          <g transform={`translate(${b.x + b.w * 0.68} ${cy})`}><g style={options.angle === undefined ? undefined : { transform: `rotate(${Number(options.angle) - 90}deg)`, transition: 'transform 150ms linear' }}>
+            <path d="M-15 -46a15 15 0 0 1 0 0M-10 -44A10 10 0 0 1 10 -44L17 0L10 44A10 10 0 0 1 -10 44L-17 0Z" fill="#f4f5f6" stroke="#c4c8ce" strokeWidth={1.6} />
+            {[-40, -31, 31, 40].map((q) => <circle key={q} cy={q} r={2} fill={q === -40 && options.angle !== undefined ? '#e5484d' : '#8b8d92'} />)}
+          </g><circle r={11} fill="#e3e5e8" stroke="#c4c8ce" strokeWidth={1.4} /><circle r={6} fill={SHADE} /><path d="M-4 0H4M0 -4V4" stroke="#4a4d55" strokeWidth={1.8} /></g>
+          <Pads pins={pins} square />
+        </>
+      );
+    }
+    case 'resistor': {
+      const ohms = options.ohms ?? '220', colors = [BANDS[Number(ohms[0])]!, BANDS[Number(ohms[1])]!, BANDS[ohms.length - 2]!, GOLD];
+      const shape = `M${b.x + 6} ${b.y}Q${b.x + 12} ${b.y} ${b.x + 14} ${b.y + 2.4}H${b.x + b.w - 14}Q${b.x + b.w - 12} ${b.y} ${b.x + b.w - 6} ${b.y}Q${b.x + b.w} ${b.y} ${b.x + b.w} ${cy}Q${b.x + b.w} ${b.y + b.h} ${b.x + b.w - 6} ${b.y + b.h}Q${b.x + b.w - 12} ${b.y + b.h} ${b.x + b.w - 14} ${b.y + b.h - 2.4}H${b.x + 14}Q${b.x + 12} ${b.y + b.h} ${b.x + 6} ${b.y + b.h}Q${b.x} ${b.y + b.h} ${b.x} ${cy}Q${b.x} ${b.y} ${b.x + 6} ${b.y}Z`;
+      return (
+        <>
+          <Lead d={`M0 0H${4 * PITCH}`} c={SHADE} w={3.4} />
+          <path d={shape} fill="#dcc08d" stroke="#b99a62" strokeWidth={0.8} />
+          {colors.map((c, i) => { const x = [5, 15.5, 23.5, 39.5][i]!, end = i === 0 || i === 3; return <rect key={i} x={b.x + x} y={b.y + (end ? 0.4 : 2.6)} width={4.6} height={b.h - (end ? 0.8 : 5.2)} fill={c} />; })}
+          <path d={`M${b.x + 6} ${b.y + 5}H${b.x + b.w - 6}`} stroke="#fff" strokeOpacity={0.45} strokeWidth={2} strokeLinecap="round" />
           <Pads pins={pins} />
         </>
       );
     }
     case 'capacitor': return (
       <>
-        <path d={`M0 0V-10M${PITCH} 0V-10`} stroke={SILVER} strokeWidth={3} />
-        <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={12} fill={options.farads === '100n' ? '#d9903b' : '#2b3a63'} />
-        <text x={cx} y={cy} fill={INK} fontSize={10} fontWeight={600} textAnchor="middle" dominantBaseline="central">{{ '100n': '104', '1u': '1µ', '10u': '10µ' }[options.farads ?? '100n']}</text>
+        <Lead d={`M0 0V-14M${PITCH} 0V-14`} c={SHADE} w={3.2} />
+        {(options.farads ?? '100n') === '100n' ? <>
+          <path d={`M${cx - 15} ${cy + 14}Q${b.x - 2} ${cy + 8} ${b.x} ${cy - 4}Q${b.x + 3} ${b.y} ${cx} ${b.y}Q${b.x + b.w - 3} ${b.y} ${b.x + b.w} ${cy - 4}Q${b.x + b.w + 2} ${cy + 8} ${cx + 15} ${cy + 14}L${cx + 12} ${b.y + b.h}H${cx + 7}L${cx + 4} ${cy + 17}H${cx - 4}L${cx - 7} ${b.y + b.h}H${cx - 12}Z`} fill="#d58a35" />
+          <path d={`M${b.x + 6} ${cy - 5}Q${b.x + 9} ${b.y + 5} ${cx - 2} ${b.y + 5}`} fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={2.6} strokeLinecap="round" /><text x={cx} y={cy - 1} fill="#5c3208" fontSize={10} fontWeight={700} textAnchor="middle" dominantBaseline="central">104</text>
+        </> : <>
+          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={4} fill="#1d2c5c" /><rect x={b.x} y={b.y} width={b.w} height={5} rx={2.5} fill={PALE} /><rect x={b.x + 2} y={b.y + 7} width={9} height={b.h - 9} fill="#dfe3ee" />
+          {[14, 24, 34].map((q) => <path key={q} d={`M${b.x + 4} ${b.y + q}H${b.x + 9}`} stroke="#1d2c5c" strokeWidth={1.8} />)}<path d={`M${b.x + b.w - 5} ${b.y + 8}V${b.y + b.h - 4}`} stroke="#fff" strokeOpacity={0.3} strokeWidth={2.4} strokeLinecap="round" />
+          <text x={cx + 5} y={cy + 1} fill={INK} fontSize={9.5} fontWeight={700} textAnchor="middle" dominantBaseline="central">{options.farads === '1u' ? '1µ' : '10µ'}</text>
+        </>}
         <Pads pins={pins} />
       </>
     );
     case 'button': return (
       <>
-        {pins.map((p) => <path key={p.id} d={`M${p.x * PITCH} ${p.y * PITCH}H${cx}`} stroke={SILVER} strokeWidth={4} />)}
-        {board('#3b3d43', 3)}
-        <circle cx={cx} cy={cy} r={(options.pressed ? 1.45 : 1.75) * MM} fill={options.pressed ? '#000' : '#17181b'} stroke={options.pressed ? '#3e8ef7' : '#5a5d65'} strokeWidth={options.pressed ? 3 : 1.5} />
+        {pins.map((p) => <path key={p.id} d={`M${p.x * PITCH} ${p.y * PITCH}H${cx}`} stroke={SHADE} strokeWidth={5} />)}
+        {mm(<><Tact x={0} y={0} w={w} h={h} c={options.pressed ? '#000' : EDGE} />{options.pressed && <circle cx={w / 2} cy={h / 2} r={w * 0.31} fill="none" stroke="#3e8ef7" strokeWidth={0.4} />}</>)}
         <Pads pins={pins} />
       </>
     );
     case 'potentiometer': return (
       <>
-        {pins.map((p) => <path key={p.id} d={`M${p.x * PITCH} 0V${b.y + b.h - 4}`} stroke={SILVER} strokeWidth={3} />)}
-        {board('#2d62b8')}
-        <circle cx={cx} cy={cy} r={3.6 * MM} fill="#e9ebee" /><path transform={`rotate(${options.turn === undefined ? 45 : Number(options.turn) * 2.7 - 135} ${cx} ${cy})`} d={`M${cx} ${cy}V${cy - 22.6}`} stroke="#55575e" strokeWidth={4} strokeLinecap="round" />
+        {pins.map((p) => <path key={p.id} d={`M${p.x * PITCH} 0V${b.y + b.h - 4}`} stroke={SHADE} strokeWidth={4} />)}
+        {mm(<><Trimmer x={0} y={0} w={w} h={h} /><circle cx={w / 2} cy={h / 2} r={3.9} fill="#1a4896" /></>)}
+        <circle cx={cx} cy={cy} r={3.6 * MM} fill="#d5d8dd" /><circle cx={cx} cy={cy} r={3.1 * MM} fill="#f1f2f4" />
+        <g transform={`rotate(${options.turn === undefined ? 45 : Number(options.turn) * 2.7 - 135} ${cx} ${cy})`}>{Array.from({ length: 12 }, (_, i) => <path key={i} transform={`rotate(${i * 30} ${cx} ${cy})`} d={`M${cx} ${cy - 25}V${cy - 28}`} stroke="#a2a5ad" strokeWidth={2} />)}<path d={`M${cx} ${cy}V${cy - 22.6}`} stroke="#3b3d43" strokeWidth={4} strokeLinecap="round" /></g>
         <Pads pins={pins} />
       </>
     );
-    default: { // Power sources.
-      const look = ({ lipo: ['#c3c8d0', '#3b3d43', '3.7 V'], aa: ['#2b2c31', INK, '4.5 V'], '9v': ['#2b2c31', INK, '9 V'], 'psu-5v': ['#eceef1', '#3b3d43', '5 V'] } as Record<string, [string, string, string]>)[type]!;
-      return (
-        <>
-          <path d={`M0 0H${b.x + 6}`} stroke="#d13b3b" strokeWidth={4} /><path d={`M0 ${PITCH}H${b.x + 6}`} stroke="var(--wire-black)" strokeWidth={4} />
-          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={6} fill={look[0]} stroke="#00000022" />
-          {type === 'aa' && [0, 1, 2].map((i) => <g key={i}><rect x={b.x + 10} y={b.y + 12 + i * 148} width={b.w - 24} height={132} rx={10} fill={i % 2 ? '#c8872f' : '#d99a3e'} /><rect x={b.x + (i % 2 ? 10 : b.w - 74)} y={b.y + 12 + i * 148} width={60} height={132} rx={10} fill="#3b3d43" /></g>)}
-          {type === '9v' && <rect x={b.x} y={b.y} width={90} height={b.h} rx={6} fill="#d99a3e" />}
-          {type === 'lipo' && <rect x={b.x} y={b.y} width={26} height={b.h} rx={6} fill="#d99a3e" />}
-          <text x={type === '9v' ? cx + 45 : cx + (type === 'lipo' ? 12 : 0)} y={cy} fill={look[1]} fontSize={type === 'aa' || type === '9v' ? 34 : 24} fontWeight={700} textAnchor="middle" dominantBaseline="central">{look[2]}</text>
-          <Pads pins={pins} />
-        </>
-      );
-    }
+    default: return ( // Power sources.
+      <>
+        <Lead d={`M0 0H${b.x - 2}C${b.x + 10} 0 ${b.x} ${type === 'aa' ? 6 : 2} ${b.x + 12} ${type === 'aa' ? 6 : 2}`} c="#d13b3b" w={5} /><Lead d={`M0 ${PITCH}H${b.x + 12}`} c="var(--wire-black)" w={5} />
+        {mm(type === 'lipo' ? <>
+          <rect width={w} height={h} rx={1.1} fill="#aab0ba" /><rect x={0.3} y={0.3} width={w - 0.6} height={h - 0.6} rx={0.9} fill="#ced2d9" /><path d={`M4 .9H${w - 1}M4 ${h - 0.9}H${w - 1}`} stroke="#aab0ba" strokeWidth={0.3} />
+          <rect x={0} y={0.6} width={4} height={h - 1.2} rx={0.5} fill="#d99a3e" /><path d={`M1.3 .8V${h - 0.8}M2.7 .8V${h - 0.8}`} stroke="#fff" strokeOpacity={0.25} strokeWidth={0.3} />
+          <T x={w / 2 + 2} y={h * 0.32} s={3.2} c="#33363c" b>Li-Po 3.7 V</T><T x={w / 2 + 2} y={h * 0.47} s={2.1} c="#4b4e56">500 mAh  1.85 Wh</T><T x={w / 2 + 2} y={h * 0.62} s={1.4} c="#6a6d75">Rechargeable. Don’t bend or pierce</T><T x={w - 4} y={h - 4} s={2} c="#6a6d75" b>CE</T><path d={`M4.6 1.6L10 .7`} stroke="#fff" strokeOpacity={0.6} strokeWidth={0.5} strokeLinecap="round" />
+        </> : type === '9v' ? <>
+          <rect width={w} height={h} rx={1} fill="#17181b" /><rect width={11.4} height={h} rx={1} fill="#c98a3a" /><rect x={10.4} width={1} height={h} fill="#8a5a1d" /><rect x={0} y={1.8} width={w} height={2.2} fill="#fff" fillOpacity={0.16} />
+          <rect x={-2.4} y={4.4} width={2.6} height={5.4} rx={0.6} fill={SILVER} /><rect x={-2.4} y={h - 10.6} width={2.6} height={7} rx={0.6} fill={PALE} /><T x={5.4} y={7} s={3.4} b>+</T><T x={5.4} y={h - 7} s={3.4} b>–</T>
+          <T x={30} y={h / 2 - 2} s={7} b>9 V</T><T x={30} y={h / 2 + 4.4} s={2}>ALKALINE  6LR61</T>
+        </> : type === 'aa' ? <>
+          <rect width={w} height={h} rx={1.6} fill="#1a1b1f" /><rect x={0.4} y={0.4} width={w - 0.8} height={h - 0.8} rx={1.3} fill="none" stroke="#fff" strokeOpacity={0.16} strokeWidth={0.35} />
+          {[0, 1, 2].map((i) => { const y = 2 + i * 18.8, flip = i % 2; return (
+            <g key={i}>
+              <rect x={1.6} y={y - 0.4} width={w - 3.2} height={17.2} rx={1} fill="#0c0d0f" />
+              {Array.from({ length: 5 }, (_, n) => <path key={n} d={`M${(flip ? w - 4.6 : 2) + n * 0.6} ${y + 3}V${y + 13.4}`} stroke={n % 2 ? SHADE : SILVER} strokeWidth={0.5} />)}
+              <g transform={flip ? `translate(${w} 0) scale(-1 1)` : undefined}><rect x={41.4} y={y + 5.8} width={3} height={4.8} rx={0.5} fill={PALE} /><rect x={5} y={y + 1} width={36.6} height={14.4} rx={1} fill="#2a2c32" /><rect x={28.6} y={y + 1} width={13} height={14.4} rx={1} fill="#c98a3a" /><rect x={5} y={y + 2.6} width={36.6} height={2.2} fill="#fff" fillOpacity={0.22} /></g>
+              <T x={flip ? 31 : 17} y={y + 9} s={3.6} b>AA</T><T x={flip ? 23 : 25} y={y + 9.2} s={1.5}>1.5 V</T><T x={flip ? 12.6 : 35.2} y={y + 9} s={4} c="#3d2506" b>+</T>
+            </g>
+          ); })}
+        </> : <>
+          <Board x={0} y={0} w={w} h={h} r={1.4} c="#e6e8eb" /><rect x={0.4} y={0.4} width={w - 0.8} height={h - 0.8} rx={1.2} fill="none" stroke="#c4c8ce" strokeWidth={0.4} /><path d={`M1.6 1.6H${w - 1.6}`} stroke="#fff" strokeWidth={0.6} strokeLinecap="round" />
+          <T x={w / 2} y={h / 2 - 1.6} s={3.8} c="#33363c" b>5 V</T><T x={w / 2} y={h / 2 + 2.6} s={1.6} c="#6a6d75">DC supply  3 A</T><circle cx={w - 3} cy={3.2} r={0.8} fill="#30a46c" /><path d={`M3 ${h - 3}h4M3 ${h - 1.9}h4`} stroke="#b9bdc4" strokeWidth={0.5} />
+        </>)}
+        <Pads pins={pins} />
+      </>
+    );
   }
 }
 
@@ -359,7 +301,7 @@ export function LiveArt({ sim, part }: { sim: Simulation; part: Part }) {
 export function PartIcon({ type, className }: { type: string; className?: string }) {
   const def = defOf(type), b = localBox(def);
   const xs = def.pins.map((p) => p.x * PITCH), ys = def.pins.map((p) => p.y * PITCH);
-  const x = Math.min(b.x, ...xs) - 10, y = Math.min(b.y, ...ys) - 10;
-  const w = Math.max(b.x + b.w, ...xs) + 10 - x, h = Math.max(b.y + b.h, ...ys) + 10 - y;
+  const wide = type === 'servo' ? 20 : 0, x = Math.min(b.x, ...xs) - 10, y = Math.min(b.y, ...ys) - 10;
+  const w = Math.max(b.x + b.w, ...xs) + 10 + wide - x, h = Math.max(b.y + b.h, ...ys) + 10 - y;
   return <svg viewBox={`${x} ${y} ${w} ${h}`} className={className} aria-hidden><PartArt type={type} /></svg>;
 }

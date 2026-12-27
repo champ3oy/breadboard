@@ -40,7 +40,7 @@ const Inside = ({ label, about, children }: { label: string; about?: string; chi
 const SAMPLE: Record<string, unknown> = { project: 'a1b2c3d4', path: 'main.circuit', to: 'code/main.ino', name: 'Plant waterer', content: 'void setup() {}\nvoid loop() {}\n', circuit: 'main.circuit', code: 'main.ino', board: 'esp32-devkit' };
 function exampleOf(t: Tool): string {
   const [, given] = t.description.split(' Example: ');
-  const path = t.name.includes('pcb') ? 'main.pcb' : t.name.includes('case') ? 'main.case' : /code|file/.test(t.name) ? 'main.ino' : 'main.circuit';
+  const path = t.name.includes('pcb') ? 'main.pcb' : t.name.includes('case') ? 'main.case' : t.name.includes('model') ? 'main.model' : /code|file/.test(t.name) ? 'main.ino' : 'main.circuit';
   return JSON.stringify(given ? JSON.parse(given) : Object.fromEntries((t.inputSchema.required ?? []).map((name) => [name, name === 'path' ? path : SAMPLE[name] ?? ''])), null, 2);
 }
 

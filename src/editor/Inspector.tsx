@@ -138,7 +138,7 @@ export function PartsNeeded({ circuit }: { circuit: Circuit }) {
   const rows = new Map<string, { type: string; label: string; count: number }>();
   for (const p of circuit.parts) {
     const def = defOf(p.type);
-    const choice = def.options?.map((o) => o.choices.find((c) => c.value === (p.options?.[o.id] ?? o.initial))?.label).join(' ');
+    const choice = def.options?.filter((o) => o.id !== 'package' || def.footprints).map((o) => o.choices.find((c) => c.value === (p.options?.[o.id] ?? o.initial))?.label).join(' ');
     const label = choice ? `${def.name}, ${choice}` : def.name;
     const row = rows.get(label) ?? { type: p.type, label, count: 0 };
     row.count++;

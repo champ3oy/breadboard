@@ -1,5 +1,6 @@
 import type { CrossSection, Mat4, ManifoldToplevel } from 'manifold-3d';
 import { textLines } from './font.ts';
+import { readWheels, type Wheel } from './wheels.ts';
 
 /** How a case differs from the plain box: its outline, edges, colour, and shapes added to it or cut from it. In mm. */
 export const FACES = ['top', 'bottom', 'front', 'back', 'left', 'right', 'inside_floor', 'inside_lid'] as const;
@@ -17,7 +18,7 @@ export type OpeningEdit = { x?: number; y?: number; width?: number; height?: num
 export type Design = {
   color?: string; corners?: number; edges?: { style: 'round' | 'angled'; size: number }; lid?: number; floor?: number;
   outline?: { shape: 'rectangle' | 'round' | 'custom'; points?: XY[] }; room?: { left?: number; right?: number; front?: number; back?: number };
-  openings?: Record<string, OpeningEdit>; shapes?: Shape[];
+  openings?: Record<string, OpeningEdit>; shapes?: Shape[]; wheels?: Wheel[];
 };
 export const PLASTIC = '#dcdee2';
 
@@ -49,6 +50,7 @@ export function readDesign(raw: unknown): Design {
   const shapes = r.shapes === undefined ? undefined : Array.isArray(r.shapes) && r.shapes.length <= 80 ? r.shapes.map(shape) : fail('A case can have up to 80 shapes.');
   if (shapes && new Set(shapes.map((s) => s.id)).size !== shapes.length) fail('Two shapes have the same id.');
   if (shapes && shapes.flatMap((s) => s.outlines ?? []).reduce((n, o) => n + o.length, 0) > 6000) fail('The shapes have too many points. Simplify the outlines.');
+  const wheels = readWheels(r.wheels);
   const edit = (o: OpeningEdit): OpeningEdit => ({ ...maybe('x', o.x, -300, 300, 'x'), ...maybe('y', o.y, -300, 300, 'y'), ...maybe('width', o.width, 0.5, 300, 'The width'), ...maybe('height', o.height, 0.5, 300, 'The height'), ...maybe('radius', o.radius, 0, 100, 'The corner radius'), ...(['rectangle', 'circle'].includes(o.shape!) && { shape: o.shape }) });
   const openings = r.openings && Object.fromEntries(Object.entries(r.openings).map(([k, o]) => [k, edit(o)] as const).filter(([, o]) => Object.keys(o).length));
   const room = r.room && { ...maybe('left', r.room.left, 0, 200, 'The room'), ...maybe('right', r.room.right, 0, 200, 'The room'), ...maybe('front', r.room.front, 0, 200, 'The room'), ...maybe('back', r.room.back, 0, 200, 'The room') };
@@ -56,7 +58,7 @@ export function readDesign(raw: unknown): Design {
     ...(/^#[0-9a-f]{6}$/i.test(r.color ?? '') && { color: r.color }), ...maybe('corners', r.corners, 0, 100, 'The corner radius'), ...maybe('lid', r.lid, 1, 10, 'The lid'), ...maybe('floor', r.floor, 1, 10, 'The floor'),
     ...(r.edges && ['round', 'angled'].includes(r.edges.style) && { edges: { style: r.edges.style, size: num(r.edges.size, 0.2, 20, 'The size of the edges') } }),
     ...(r.outline && ['rectangle', 'round', 'custom'].includes(r.outline.shape) && { outline: { shape: r.outline.shape, ...(r.outline.shape === 'custom' && { points: points(r.outline.points, 'The outline') }) } }),
-    ...(room && Object.values(room).some(Boolean) && { room }), ...(openings && Object.keys(openings).length && { openings }), ...(shapes?.length && { shapes }),
+    ...(room && Object.values(room).some(Boolean) && { room }), ...(openings && Object.keys(openings).length && { openings }), ...(shapes?.length && { shapes }), ...(wheels && { wheels }),
   };
 }
 

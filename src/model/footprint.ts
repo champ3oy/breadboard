@@ -44,3 +44,6 @@ export const keepOut = (part: Part): Box | undefined => { const keep = footprint
 export const pegHoles = (part: Part): (Point & { r: number })[] => (footprintOf(part)?.pegs ?? []).map((p) => ({ ...at(part, p.x, p.y), r: p.r * MM }));
 /** A quarter turn on the board: about its own middle, where the pads aren't on the grid. */
 export const turnOnBoard = (part: Part): Part => (footprintOf(part) ? { ...part, rot: ((part.rot + 1) % 4) as Part['rot'] } : rotatePart(part));
+
+/** These sit beside the board on a cable, so all they need on it is a connector. */
+export const offBoard = (part: Part) => ['servo', 'soil', 'dc-motor'].includes(part.type) || defOf(part.type).category === 'Power' || part.options?.package === 'wires';

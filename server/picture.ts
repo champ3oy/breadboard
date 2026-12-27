@@ -1,12 +1,16 @@
 import Module, { type ManifoldToplevel } from 'manifold-3d';
 import { buildCase, type Built, type Case, type Solid } from '../src/model/case.ts';
+import { buildModel, type Copy, type MadeModel, type Model } from '../src/model/model3d.ts';
+import { type Angles, carried, type Joint, jointOf, type Mat, moved } from '../src/model/joints.ts';
 import { PLASTIC } from '../src/model/design.ts';
 import type { Pcb } from '../src/model/pcb.ts';
 import type { Circuit } from '../src/model/types.ts';
 import { pack } from './run.ts';
 
 let engine: Promise<ManifoldToplevel> | undefined;
-export const makeCase = async (c: Case, pcb: Pcb, circuit: Circuit): Promise<Built> => buildCase(await (engine ??= Module().then((m) => { m.setup(); return m; })), c, pcb, circuit);
+const load = () => (engine ??= Module().then((m) => { m.setup(); return m; }));
+export const makeCase = async (c: Case, pcb: Pcb, circuit: Circuit): Promise<Built> => buildCase(await load(), c, pcb, circuit);
+export const makeModel = async (m: Model, pcb?: Pcb, circuit?: Circuit): Promise<MadeModel> => buildModel(await load(), m, pcb, circuit);
 
 type V3 = [number, number, number];
 type Item = { solid: Solid; color: V3 };
@@ -67,10 +71,38 @@ const block = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: n
 export function pictureOf(c: Case, built: Built, view?: View): Buffer {
   const color = rgb(c.design?.color ?? PLASTIC).map((v) => 30 + v * 0.88) as V3, [cx, cy] = built.guide.middle;
   const inside: Item[] = built.guide.parts.filter((p) => p.reaches > 0.1).map((p) => ({ solid: block(cx + p.x - p.width / 2, cy + p.y - p.height / 2, 0, cx + p.x + p.width / 2, cy + p.y + p.height / 2, p.reaches), color: [70, 110, 190] }));
+  for (const e of built.extras) inside.push({ solid: e.solid, color: rgb(e.color).map((v) => 30 + v * 0.88) as V3 });
   const base = { solid: built.base, color }, lid = { solid: built.lid, color };
   const shot = (v: View, W: number, H: number) => draw(v === 'open' ? [base, ...inside] : [base, lid, ...inside], v === 'open' ? FROM.front_corner : FROM[v], W, H);
-  const across = view ? 1 : 2, W = view ? 900 : 520, H = view ? 700 : 420, tiles = (view ? [view] : ['front_corner', 'back_corner', 'top', 'open'] as View[]).map((v) => shot(v, W, H));
+  return sheet(view ? [view] : ['front_corner', 'back_corner', 'top', 'open'], shot);
+}
+function sheet<T>(views: T[], shot: (v: T, W: number, H: number) => Uint8Array): Buffer {
+  const across = views.length > 1 ? 2 : 1, W = across === 1 ? 900 : 520, H = across === 1 ? 700 : 420, tiles = views.map((v) => shot(v, W, H));
   const rows = Buffer.alloc((W * across * 3 + 1) * H * across);
   tiles.forEach((t, n) => { for (let y = 0; y < H; y++) rows.set(t.subarray(y * W * 3, (y + 1) * W * 3), (Math.floor(n / across) * H + y) * (W * across * 3 + 1) + 1 + (n % across) * W * 3); });
   return pack(W * across, H * across, 2, rows);
+}
+
+export type ModelView = keyof typeof FROM;
+export const MODEL_VIEWS = Object.keys(FROM) as [ModelView, ...ModelView[]];
+/** Where a copy stands: mirrored, turned about x, then y, then z, and moved. */
+function stand({ positions, triangles }: Solid, { at = [0, 0, 0], turn = [0, 0, 0], mirror }: Copy): Solid {
+  const [a, b, c] = turn.map((d) => (d * Math.PI) / 180) as V3, p = new Float32Array(positions.length), t = triangles.slice();
+  for (let i = 0; i < p.length; i += 3) {
+    let x = mirror ? -positions[i]! : positions[i]!, y = positions[i + 1]!, z = positions[i + 2]!;
+    [y, z] = [y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
+    [x, z] = [x * Math.cos(b) + z * Math.sin(b), z * Math.cos(b) - x * Math.sin(b)];
+    [x, y] = [x * Math.cos(c) - y * Math.sin(c), x * Math.sin(c) + y * Math.cos(c)];
+    p[i] = x + at[0]; p[i + 1] = y + at[1]; p[i + 2] = z + at[2];
+  }
+  if (mirror) for (let i = 0; i < t.length; i += 3) { t[i] = triangles[i + 1]!; t[i + 1] = triangles[i]!; }
+  return { positions: p, triangles: t };
+}
+const carry = (s: Solid, m?: Mat): Solid => { if (!m) return s; const p = new Float32Array(s.positions.length); for (let i = 0; i < p.length; i += 3) p.set(moved(m, [s.positions[i]!, s.positions[i + 1]!, s.positions[i + 2]!]), i); return { positions: p, triangles: s.triangles }; };
+/** A model from four sides, or from one. With `only`, just those pieces and things. With a pose, its joints are turned to it. */
+export function pictureOfModel(made: MadeModel, view?: ModelView, only?: string[], joints: Joint[] = [], pose?: Angles): Buffer | undefined {
+  const loads = pose && carried(joints, pose), load = (id: string, n: number) => { const j = loads && jointOf(joints, id, n); return j && loads.get(j.id); };
+  const shown = <T extends { id: string }>(list: T[]) => (only ? list.filter((x) => only.includes(x.id)) : list), tint = (hex: string) => rgb(hex).map((v) => 30 + v * 0.88) as V3;
+  const items: Item[] = [...shown(made.pieces).flatMap((p) => p.places.map((c, n) => ({ solid: carry(stand(p.solid, c), load(p.id, n)), color: tint(p.color) }))), ...shown(made.things).flatMap((t) => t.places.flatMap((c, n) => t.looks.map((l) => ({ solid: carry(stand(l.solid, c), load(t.id, n)), color: tint(l.color) }))))];
+  return items.length ? sheet<ModelView>(view ? [view] : ['front_corner', 'back_corner', 'right', 'below_corner'], (v, W, H) => draw(items, FROM[v], W, H)) : undefined;
 }

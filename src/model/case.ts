@@ -7,6 +7,7 @@ import { edgeLine, footprintBox, HOLE, mountingHoles, offBoard, type Pcb, placed
 import { heights, type Port, portsOf, type Window, windowsOf } from './ports.ts';
 import { liftsOf } from './stack.ts';
 import { type Circuit, MM } from './types.ts';
+import { fitWheels, TT, wheelShape } from './wheels.ts';
 
 /** A box for a PCB, in two parts to print. All in mm. `off` lists the openings left out. */
 export type Case = { pcb: string | null; wall: number; gap: number; under: number; above?: number; vents: boolean; off: string[]; design?: Design };
@@ -41,11 +42,13 @@ function toEdge(pcb: Pcb, at: { x: number; y: number }, out: { x: number; y: num
 
 /** Works out the openings and the height, without making the shape. */
 export function planCase(c: Case, pcb: Pcb, circuit: Circuit): Plan {
-  const parts = placedParts(pcb, circuit), names = partNames(circuit.parts), lifts = liftsOf(parts, footprintBox, offBoard), notes: string[] = [], openings: Opening[] = [];
+  const parts = placedParts(pcb, circuit), names = partNames(circuit.parts), lifts = liftsOf(parts, footprintBox, offBoard), notes: string[] = [], away: string[] = [], openings: Opening[] = [];
   let least = 4;
+  // As many motors are drawn as there are motored wheels.
+  let motors = (c.design?.wheels ?? []).filter((w) => w.motor && !w.off).reduce((n, w) => n + (w.side === 'both' ? 2 : 1), 0);
   for (const part of parts) {
-    const lift = lifts.get(part.id) ?? 0, name = names.get(part.id)!, off = offBoard(part.type);
-    if (off) notes.push(`${name} isn’t on the board. Leave room for it, or run its wires out.`);
+    const lift = lifts.get(part.id) ?? 0, name = names.get(part.id)!, off = offBoard(part);
+    if (off && !(part.type === 'dc-motor' && motors-- > 0)) away.push(name);
     const ports = portsOf(part, lift);
     ports.forEach((port, i) => {
       const key = `${part.id}:port${i || ''}`, far = toEdge(pcb, port.at, port.out), on = !c.off.includes(key);
@@ -56,6 +59,8 @@ export function planCase(c: Case, pcb: Pcb, circuit: Circuit): Plan {
     if (windows.length) openings.push({ key, name, what: windows[0]!.what, on, windows });
     least = Math.max(least, (on ? rest : top) + (on && rest < top ? 0 : 0.6), ...ports.map((p) => p.z + p.high / 2 - 1));
   }
+  if (away.length === 1) notes.push(`${away[0]} isn’t on the board. Leave room for it, or run its wires out.`);
+  if (away.length > 1) notes.push(`${away.slice(0, -1).join(', ')} and ${away.at(-1)} aren’t on the board. Leave room for them, or run their wires out.`);
   // Something taller in the way of a window's lid is worth knowing, but it's the tallest thing that decides.
   least = Math.ceil(least * 10) / 10;
   const ceiling = Math.max(c.above ?? 0, least), thick = (c.design?.lid ?? c.wall) + (c.design?.floor ?? c.wall), around = 2 * (c.wall + c.gap);
@@ -66,7 +71,9 @@ export function planCase(c: Case, pcb: Pcb, circuit: Circuit): Plan {
 export type Solid = { positions: Float32Array; triangles: Uint32Array };
 /** What helps to design it further: the size of each face, and what sits where, from the middle of the top. */
 export type Guide = { faces: Record<Face, { width: number; height: number }>; lid_seam_y: number; board_top_y: number; parts: { id: string; x: number; y: number; width: number; height: number; reaches: number }[]; screws: [number, number][]; /** Of the case, from the middle of the PCB. */ middle: [number, number] };
-export type Built = { base: Solid; lid: Solid; plan: Plan; guide: Guide; /** cm³ of plastic, if printed solid. */ volume: number };
+/** Other things to print, such as wheels, each lying flat and once however many it's printed. */
+export type Piece = { id: string; name: string; count: number; solid: Solid };
+export type Built = { base: Solid; lid: Solid; pieces: Piece[]; /** The wheels where they go, and the motors behind them. */ extras: { solid: Solid; color: string; metal?: boolean; where: 'outside' | 'inside' }[]; /** Outside, with wheels, and how far the floor is off the ground. */ whole: { w: number; h: number; tall: number; clear: number }; plan: Plan; guide: Guide; /** cm³ of plastic, if printed solid. */ volume: number };
 
 /** Makes points less than about 0.001 mm apart one, and drops the triangles that leaves empty. An STL file can't tell them apart, and would leak there. */
 function weld(points: Float32Array, step: number, corners: Uint32Array): Solid {
@@ -85,6 +92,17 @@ function weld(points: Float32Array, step: number, corners: Uint32Array): Solid {
     kept.set(key, same);
   }
   return { positions: Float32Array.from(at), triangles: Uint32Array.from([...kept.values()].flat(2)) };
+}
+
+/** Without slivers too thin for an STL file, which would leave leaks in it. */
+export function toSolid(m: Manifold): Solid {
+  let best: Solid | undefined;
+  for (const finest of [0.01, 0.02, 0.03, 0.05]) {
+    const thin = m.simplify(finest), g = thin.getMesh(), made = weld(g.vertProperties, g.numProp, g.triVerts);
+    thin.delete(); best ??= made;
+    if (isClosed(made)) return made;
+  }
+  return best!;
 }
 
 /** Every edge is shared by exactly two triangles, running opposite ways. */
@@ -183,7 +201,7 @@ export function buildCase(engine: ManifoldToplevel, c: Case, pcb: Pcb, circuit: 
 
     // ---- What holds the board
     const lifts = liftsOf(parts, footprintBox, offBoard);
-    const partBox = (p: (typeof parts)[number]) => { const b = footprintBox(p), [x0, y1] = at({ x: b.x / MM, y: b.y / MM }); return { x0, x1: x0 + b.w / MM, y0: y1 - b.h / MM, y1, high: heights(p, lifts.get(p.id) ?? 0, offBoard(p.type)).top }; };
+    const partBox = (p: (typeof parts)[number]) => { const b = footprintBox(p), [x0, y1] = at({ x: b.x / MM, y: b.y / MM }); return { x0, x1: x0 + b.w / MM, y0: y1 - b.h / MM, y1, high: heights(p, lifts.get(p.id) ?? 0, offBoard(p)).top }; };
     if (holes.length) { // Screws through the board into posts. 2.5 mm holes, which an M3 screw cuts its own thread in.
       base = join(base, ...holes.map(([x, y]) => post(x, y, 3.3, floor - 0.1, -THICK)));
       base = cut(base, ...holes.map(([x, y]) => post(x, y, 1.25, bottom + 0.8, -THICK + 1)));
@@ -192,7 +210,7 @@ export function buildCase(engine: ManifoldToplevel, c: Case, pcb: Pcb, circuit: 
       const nest = roomy ? k(grown(c.gap + 1.6).intersect(inner)) : inner; // In a larger case the board gets a low wall of its own.
       base = join(base, cut(slab(nest, floor - 0.1, -THICK), slab(grown(-1.3), floor - 1, 0), ...pads));
       if (roomy) base = join(base, cut(slab(nest, floor - 0.1, 2.6), slab(snug, floor - 1, 3), ...parts.map(partBox).map((b) => bar(b.x0 - 0.5, b.y0 - 0.5, 0, b.x1 + 0.5, b.y1 + 0.5, 4))));
-      const low = parts.filter((p) => !defOf(p.type).board && !offBoard(p.type)).map((p) => boardBody(p)).map((b) => { const [x0, y1] = at({ x: b.x / MM, y: b.y / MM }); return [x0 - 0.8, y1 - b.h / MM - 0.8, x0 + b.w / MM + 0.8, y1 + 0.8] as const; });
+      const low = parts.filter((p) => !defOf(p.type).board && !offBoard(p)).map((p) => boardBody(p)).map((b) => { const [x0, y1] = at({ x: b.x / MM, y: b.y / MM }); return [x0 - 0.8, y1 - b.h / MM - 0.8, x0 + b.w / MM + 0.8, y1 + 0.8] as const; });
       const clips = wall(snug, 4, (x, y) => byPlug(x, y, 6) || low.some(([l, b, r, t]) => x > l - 4 && x < r + 4 && y > b - 4 && y < t + 4));
       if (clips.length) base = join(base, both(join(...clips.map((s) => ridge(s, -0.2, c.gap + 0.5, 0.2, 2.2))), slab(grown(c.gap + 0.3), 0, 3)));
       plan.loose = clips.length < 2;
@@ -269,6 +287,8 @@ export function buildCase(engine: ManifoldToplevel, c: Case, pcb: Pcb, circuit: 
       for (let y = -h / 2 + 8; y <= h / 2 - 8; y += 5) slots.push(bar(-w * 0.3, y - 0.9, bottom - 1, w * 0.3, y + 0.9, floor + 0.5));
       if (slots.length && !area.isEmpty()) base = cut(base, both(join(...slots), k(area.translate(0, 0, bottom - 1))));
     }
+    const fitted = fitWheels(engine, d.wheels ?? [], bounds, c.wall, k), named = (w: { name?: string; id: string }) => `“${w.name ?? w.id}”`;
+    if (fitted.length) base = cut(base, ...fitted.flatMap((f) => f.cuts));
     const posts = holes.length && shapes.some((s) => s.do === 'cut') ? join(...holes.map(([x, y]) => post(x, y, 3.3, floor, -THICK))) : undefined;
     for (const s of shapes.filter((x) => x.do === 'cut')) {
       const through = s.kind === 'text' ? 0.6 : undefined, thick = s.on === 'top' || s.on === 'inside_lid' ? lidThick : floorThick, side = sideways(s);
@@ -293,13 +313,23 @@ export function buildCase(engine: ManifoldToplevel, c: Case, pcb: Pcb, circuit: 
       if (lost.length) notes.push(`${lost.length === 1 ? 'A piece' : `${lost.length} pieces`} of the ${what} came loose and ${lost.length === 1 ? 'is' : 'are'} left out. Middles of cut letters and shapes need a bridge to hold them, or a depth that doesn’t go through.`);
       return best;
     };
-    /** Without slivers too thin for an STL file, which would leave leaks in it. */
-    const solid = (m: Manifold): Solid => {
-      let best: Solid | undefined;
-      for (const finest of [0.01, 0.02, 0.03, 0.05]) { const g = k(m.simplify(finest)).getMesh(), made = weld(g.vertProperties, g.numProp, g.triVerts); best ??= made; if (isClosed(made)) return made; }
-      return best!;
-    };
+    const solid = toSolid;
     base = main(base, 'box'); lid = main(lid, 'lid');
+    const low = Math.min(bottom, ...fitted.map((f) => f.placed.boundingBox().min[2]!));
+    for (const f of fitted) {
+      const w = f.wheel, under = f.placed.boundingBox().min[2]!, others = fitted.filter((o) => o !== f);
+      if (both(join(base, lid), f.placed).volume() > 0.5) notes.push(`${named(w)} runs into the case.`);
+      if (others.some((o) => both(o.placed, f.placed).volume() > 0.5)) notes.push(`${named(w)} runs into another wheel.`);
+      if (under > low + 0.3) notes.push(`${named(w)} doesn’t reach the ground.`);
+      if (f.motor) {
+        const motor = join(f.motor.gearbox, f.motor.can);
+        if (both(motor, stuff()).volume() > 0.5) notes.push(`The motor of ${named(w)} runs into the board or a part on it.`);
+        if (both(motor, join(base, lid)).volume() > 0.5) notes.push(`The motor of ${named(w)} runs into the case.`);
+        if (others.some((o) => o.motor && both(motor, join(o.motor.gearbox, o.motor.can)).volume() > 0.5)) notes.push(`The motor of ${named(w)} runs into another motor.`);
+        if (TT.shaft - c.wall < 5) notes.push(`Only ${(TT.shaft - c.wall).toFixed(1)} mm of the shaft reaches ${named(w)}. Make the walls thinner.`);
+        if (c.wall < TT.clipOut + 0.8) notes.push(`The clip on the motor of ${named(w)} needs walls of at least 2.9 mm.`);
+      }
+    }
     const round = (v: number) => Math.round(v * 10) / 10, cx = (bounds.x0 + bounds.x1) / 2, cy = (bounds.y0 + bounds.y1) / 2, cz = (bottom + roof) / 2;
     plan.size = { w: bounds.x1 - bounds.x0, h: bounds.y1 - bounds.y0, tall: roof - bottom };
     const guide: Guide = {
@@ -307,7 +337,11 @@ export function buildCase(engine: ManifoldToplevel, c: Case, pcb: Pcb, circuit: 
       parts: parts.map((p) => { const b = partBox(p); return { id: p.id, x: round((b.x0 + b.x1) / 2 - cx), y: round((b.y0 + b.y1) / 2 - cy), width: round(b.x1 - b.x0), height: round(b.y1 - b.y0), reaches: round(b.high) }; }), screws: holes.map(([x, y]) => [round(x - cx), round(y - cy)]), middle: [cx, cy],
     };
     plan.notes = [...new Set(notes)];
-    return { base: solid(base), lid: solid(lid), plan, guide, volume: (base.volume() + lid.volume()) / 1000 };
+    const pieces = (d.wheels ?? []).filter((w) => !w.off).map((w) => { const m = wheelShape(engine, w, k, c.wall); return { id: w.id, name: w.name ?? w.id, count: w.side === 'both' ? 2 : 1, solid: solid(m), volume: m.volume() }; });
+    const extras = fitted.flatMap((f): Built['extras'] => [{ solid: solid(f.placed), color: '#2b2d31', where: 'outside' }, ...(f.motor ? [{ solid: solid(f.motor.gearbox), color: '#f2c230', where: 'inside' as const }, { solid: solid(f.motor.can), color: '#c4c7cc', metal: true, where: 'inside' as const }] : [])]);
+    const ends = [bounds, ...fitted.map(({ placed: m }) => { const { min, max } = m.boundingBox(); return { x0: min[0]!, x1: max[0]!, y0: min[1]!, y1: max[1]!, bottom: min[2]!, top: max[2]! }; })], most = (key: 'x1' | 'y1' | 'top') => Math.max(...ends.map((e) => e[key])), leastOf = (key: 'x0' | 'y0' | 'bottom') => Math.min(...ends.map((e) => e[key]));
+    const whole = { w: most('x1') - leastOf('x0'), h: most('y1') - leastOf('y0'), tall: most('top') - leastOf('bottom'), clear: bottom - low };
+    return { base: solid(base), lid: solid(lid), pieces: pieces.map(({ volume: _, ...p }) => p), extras, whole, plan, guide, volume: (base.volume() + lid.volume() + pieces.reduce((n, p) => n + p.volume * p.count, 0)) / 1000 };
   } finally { bin.forEach((x) => x.delete()); }
 }
 

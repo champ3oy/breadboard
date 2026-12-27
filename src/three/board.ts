@@ -99,7 +99,7 @@ export async function buildBoard(pcb: Pcb, circuit: Circuit): Promise<Built> {
   }));
   if (models.length) parts.add(...models);
   group.traverse((node) => { if (node instanceof Mesh) { node.castShadow = true; node.receiveShadow = true; own.push(node.geometry); } });
-  return { group, parts, size: { w, h, tall: Math.max(2, ...placed.map((p) => (lifts.get(p.id) ?? 0) + (raised(p) ? defOf(p.type).size.tall ?? 3 : tallOf(p, offBoard(p.type))))) }, dispose: () => own.forEach((x) => x.dispose()) };
+  return { group, parts, size: { w, h, tall: Math.max(2, ...placed.map((p) => (lifts.get(p.id) ?? 0) + (raised(p) ? defOf(p.type).size.tall ?? 3 : tallOf(p, offBoard(p))))) }, dispose: () => own.forEach((x) => x.dispose()) };
 }
 
 /** What's printed and etched on one face, seen from above. */
@@ -144,6 +144,15 @@ function printed(pcb: Pcb, circuit: Circuit, layer: Layer): Texture {
 /** Modules laid over something else stand on taller headers, above it. */
 export const liftsOf = (parts: Part[]) => stackLifts(parts, footprintBox, offBoard);
 const LED: Record<string, string> = { red: '#d3121b', yellow: '#e59a00', green: '#0f9d3c', blue: '#1b5fe0', white: '#f4f6ff' };
+
+/** One part by itself, its underside at 0 and its middle at the origin. */
+export async function drawPart(part: Part): Promise<Group> {
+  const g = new Group(), b = localBox(defOf(part.type));
+  await model(g, { ...part, x: 0, y: 0, rot: 0 });
+  if (!footprintOf(part)) for (const c of g.children) { c.position.x -= (b.x + b.w / 2) / MM; c.position.z -= (b.y + b.h / 2) / MM; if (raised(part)) c.position.y -= LIFT; }
+  g.traverse((node) => { if (node instanceof Mesh) node.castShadow = node.receiveShadow = true; });
+  return g;
+}
 
 async function model(g: Group, part: Part) {
   const def = defOf(part.type), b = localBox(def), u = (v: number) => v / MM;
@@ -205,17 +214,22 @@ async function model(g: Group, part: Part) {
     return;
   }
   if (raised(part)) {
-    block(bw, 1.6, bh, look(SIDES[part.type] ?? def.color!, 0, 0.6), cx, LIFT, cz, 0.5);
+    const base = look(SIDES[part.type] ?? def.color!, 0, 0.6);
+    if (def.round && def.blocks?.[0]?.round) rod(bw / 2, 1.6, base, cx, LIFT, cz); else block(bw, 1.6, bh, base, cx, LIFT, cz, 0.5);
     print(bx, bz, bw, bh, TOP + 0.01);
   }
-  for (const o of def.blocks ?? []) {
+  const off = offBoard(part);
+  for (const o of off ? [] : def.blocks ?? []) {
     const x = bx + o.x, z = bz + o.y, mx = x + o.w / 2, mz = z + o.h / 2;
-    block(o.w, o.tall, o.h, { metal: silver(), chip: plastic(), button: silver(), light: plastic('#f4f4f5'), antenna: plastic('#c8553d') }[o.look], mx, TOP, mz, o.label ? 0.15 : o.h > 7 ? 0.8 : 0.2);
-    if (o.label) print(x, z, o.w, o.h, TOP + o.tall + 0.01);
+    const skin = o.color ? plastic(o.color) : { metal: silver(), chip: plastic(), button: silver(), light: plastic('#f4f4f5'), antenna: plastic('#c8553d') }[o.look];
+    if (o.round) rod(o.w / 2, o.tall, skin, mx, TOP, mz); else block(o.w, o.tall, o.h, skin, mx, TOP, mz, o.label ? 0.15 : o.h > 7 ? 0.8 : 0.2);
+    // Its top looks as it's drawn. What hangs over the edge isn't on the drawing.
+    const left = Math.max(x, bx), top = Math.max(z, bz), right = Math.min(x + o.w, bx + bw), low = Math.min(z + o.h, bz + bh);
+    if (o.look !== 'button' && right > left && low > top) print(left, top, right - left, low - top, TOP + o.tall + 0.01);
     if (o.look === 'button') rod(Math.min(o.w, o.h) * 0.3, o.tall + 0.5, plastic(), mx, TOP, mz);
   }
-  if (def.blocks) return;
-  switch (part.type) {
+  if (def.blocks && !off) return;
+  switch (off ? 'cable' : part.type) {
     case 'esp32-devkit':
       block(16, 3.1, 18, silver(), cx, TOP, bz + 15.5, 0.4);
       block(8, 3, 6, silver(), cx, TOP, bz + bh - 2.4, 0.8);
@@ -255,8 +269,8 @@ async function model(g: Group, part: Part) {
       }
       break;
     case 'pir': {
-      block(23, 3, 23, plastic('#eef0f2'), cx, TOP, cz - 1, 0.6);
-      const dome = add(new SphereGeometry(11, 20, 9, 0, Math.PI * 2, 0, Math.PI / 2), domeLook(), cx, TOP + 3, cz - 1);
+      block(19.4, 3, 19.4, plastic('#eef0f2'), cx, TOP, cz - 1.8, 0.6);
+      const dome = add(new SphereGeometry(9.2, 20, 9, 0, Math.PI * 2, 0, Math.PI / 2), domeLook(), cx, TOP + 3, cz - 1.8);
       dome.scale.y = 1.05;
       break;
     }

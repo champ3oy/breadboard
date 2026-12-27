@@ -186,6 +186,7 @@ const hcsr04: PartDef = {
   pins: line(0, 0, 'right', 'bottom', [
     ['VCC', { kind: 'power-in', range: [4.5, 5.5] }], ['TRIG', { kind: 'in', max: 5.5 }], ['ECHO', { kind: 'out', volts: 'supply' }], ['GND', gnd],
   ]),
+  options: [{ id: 'package', label: 'On a PCB', initial: 'through', choices: [{ value: 'through', label: 'On the board' }, { value: 'wires', label: 'On wires, somewhere else' }] }],
 };
 
 const pir: PartDef = {

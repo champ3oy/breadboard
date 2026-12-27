@@ -219,6 +219,9 @@ function create({ name, folders, files }: Contents, when?: Pick<Project, 'create
     if (kindOf(f.path) === 'case') {
       try { const c = JSON.parse(text); text = JSON.stringify({ ...c, pcb: ids.get(c.pcb) ?? null }); } catch { /* As above. */ }
     }
+    if (kindOf(f.path) === 'model') {
+      try { const m = JSON.parse(text); text = JSON.stringify({ ...m, pcb: ids.get(m.pcb) ?? null, circuit: ids.get(m.circuit) ?? null }); } catch { /* As above. */ }
+    }
     if (kindOf(f.path) === 'circuit') { // A board remembers which code it runs.
       try {
         const circuit = JSON.parse(text) as { parts: { options?: Record<string, string> }[] };

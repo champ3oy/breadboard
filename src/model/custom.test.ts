@@ -117,3 +117,47 @@ describe('own parts, from before they were taken out', () => {
     expect(editCircuit(c, [{ op: 'remove_part', part: 'f' }]).parts).toHaveLength(1);
   });
 });
+
+describe('parts that connect by wires', () => {
+  it('leaves only holes for a motor, and for a sensor that’s set to be somewhere else', () => {
+    const board = (options?: Record<string, string>) => {
+      const c = editCircuit(blankCircuit(), [add('m', 'dc-motor'), add('s', 'hc-sr04', options)]);
+      return describePcb(syncPcb(blankPcb('c'), c), c).parts;
+    };
+    const wide = (id: string, options?: Record<string, string>) => board(options).find((p) => p.id === id)!.width;
+    expect(wide('m')).toBeLessThan(6);
+    expect(wide('s')).toBeGreaterThan(40);
+    expect(wide('s', { package: 'wires' })).toBeLessThan(12);
+  });
+});
+
+describe('wheels on a case', () => {
+  let engine: ManifoldToplevel;
+  beforeAll(async () => { engine = await Module(); engine.setup(); });
+  const pcb = { ...blankPcb('c'), outline: { ...blankPcb('c').outline, w: 84 * MM, h: 60 * MM } };
+  const car = (wheels: unknown, more: Partial<ReturnType<typeof blankCase>> = {}) => buildCase(engine, { ...blankCase('p'), wall: 3, under: 16, above: 14, design: readDesign({ room: { front: 82, left: 5, right: 5 }, wheels }), ...more }, pcb, blankCircuit());
+  it('makes wheels to print, with room for the motors and a way through the walls', () => {
+    const plain = car(undefined), made = car([{ id: 'front', forward: 44, up: -4, motor: 'back' }, { id: 'back', forward: -44, up: -4 }]);
+    expect(made.pieces.map((p) => [p.id, p.count])).toEqual([['front', 2], ['back', 2]]);
+    for (const s of [made.base, made.lid, ...made.pieces.map((p) => p.solid)]) expect(isClosed(s)).toBe(true);
+    expect(made.extras.filter((e) => e.where === 'outside')).toHaveLength(4);
+    expect(made.extras.filter((e) => e.where === 'inside')).toHaveLength(4);
+    expect(made.plan.notes.filter((n) => /motor|ground|runs into/.test(n))).toEqual([]);
+    expect(made.whole.clear).toBeGreaterThan(10);
+    expect(made.whole.w).toBeGreaterThan(made.plan.size.w + 30);
+    expect(plain.pieces).toEqual([]);
+  });
+  it('says when a motor or a wheel won’t work', () => {
+    const notes = (wheels: unknown, more = {}) => car(wheels, more).plan.notes.join(' ');
+    expect(notes([{ id: 'w', forward: -44, up: -4, motor: 'back' }])).toContain('runs into the case');
+    expect(notes([{ id: 'w', size: 24, up: 5 }])).toContain('doesn’t reach the ground');
+    expect(notes([{ id: 'w', forward: 44, up: -4, motor: 'back' }], { wall: 5 })).toContain('Make the walls thinner');
+    expect(() => readDesign({ wheels: [{ id: 'w', size: 900 }] })).toThrow('between 24 and 200');
+  });
+  it('makes room for the motor’s clip without breaking through the wall', () => {
+    const size = ({ positions: p, triangles: t }: Solid) => { let v = 0; for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [0, 1, 2].map((n) => { const j = t[i + n]! * 3; return [p[j]!, p[j + 1]!, p[j + 2]!]; }) as [number[], number[], number[]]; v += (a[0]! * (b[1]! * c[2]! - b[2]! * c[1]!) - a[1]! * (b[0]! * c[2]! - b[2]! * c[0]!) + a[2]! * (b[0]! * c[1]! - b[1]! * c[0]!)) / 6; } return v; };
+    const gone = size(car(undefined).base) - size(car([{ id: 'w', forward: 44, up: -4, motor: 'back' }]).base);
+    expect(gone).toBeGreaterThan(2 * 29 * 23 * 2.1);
+    expect(gone).toBeLessThan(2 * 29 * 24 * 2.1 + 700); // Right through would be 1250 more.
+  });
+});

@@ -1,4 +1,4 @@
-import { IconArtboardFilled, IconChartDots3Filled, IconDownloadFilled, IconFileCodeFilled, IconFilesFilled, IconFolderFilled, IconPackageFilled, IconPlusFilled } from '@tabler/icons-react';
+import { IconArtboardFilled, IconBadge3dFilled, IconChartDots3Filled, IconDownloadFilled, IconFileCodeFilled, IconFilesFilled, IconFolderFilled, IconPackageFilled, IconPlusFilled } from '@tabler/icons-react';
 import { ComponentsIcon } from '@/lib/icons';
 import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
@@ -15,9 +15,11 @@ import { Shell } from '@/lib/shell';
 import type { Live } from '@/lib/useHistory';
 import { ViewOnly } from '@/lib/viewOnly';
 import { cn } from '@/lib/utils';
+import { ModelEditor } from '@/editor/ModelEditor';
 import { blankCase, parseCase } from '@/model/case';
+import { blankModel, parseModel } from '@/model/model3d';
 import { blankCircuit, newId, parseCircuit } from '@/model/circuits';
-import { blankPcb, parsePcb, syncPcb } from '@/model/pcb';
+import { blankPcb, type Pcb, parsePcb, syncPcb } from '@/model/pcb';
 import { addFile, addFolder, type FileKind, folderOf, freePath, kindOf, movePath, nameOf, type Project, type ProjectFile, removePath, treePaths, viewOnly } from '@/model/project';
 import { starterSketch } from '@/model/sketch';
 import { deleteFile, download, downloadProject, readFile, saveProject, watchFile, writeFile } from '@/model/store';
@@ -102,8 +104,8 @@ function Workspace({ project }: { project: Project }) {
     // A new board or sketch is for the circuit that's open, or the first one.
     const source = circuits.find((c) => c.id === file?.id) ?? circuits[0];
     const id = newId(), board = pcbFiles(project).find((f) => f.id === file?.id) ?? pcbFiles(project)[0];
-    const text = kind === 'case' ? JSON.stringify(blankCase(board?.id ?? null)) : kind === 'circuit' ? JSON.stringify(blankCircuit()) : kind === 'pcb' ? JSON.stringify(blankPcb(source?.id ?? null)) : starterSketch(source && readCircuit(source));
-    const name = kind === 'case' ? nameOf(board!.path).replace(/pcb$/, 'case') : kind === 'circuit' ? 'main.circuit' : kind === 'pcb' ? nameOf(source!.path).replace(/circuit$/, 'pcb') : 'main.ino';
+    const text = kind === 'model' ? JSON.stringify(blankModel(source?.id ?? null, board?.id ?? null)) : kind === 'case' ? JSON.stringify(blankCase(board?.id ?? null)) : kind === 'circuit' ? JSON.stringify(blankCircuit()) : kind === 'pcb' ? JSON.stringify(blankPcb(source?.id ?? null)) : starterSketch(source && readCircuit(source));
+    const name = kind === 'model' ? 'main.model' : kind === 'case' ? nameOf(board!.path).replace(/pcb$/, 'case') : kind === 'circuit' ? 'main.circuit' : kind === 'pcb' ? nameOf(source!.path).replace(/circuit$/, 'pcb') : 'main.ino';
     writeFile(id, text);
     update(addFile(project, { id, path: freePath(project, folder + name) }));
     navigate(`/p/${project.id}/${id}`);
@@ -128,6 +130,7 @@ function Workspace({ project }: { project: Project }) {
       <DropdownMenuItem className="gap-2 rounded-lg" onSelect={() => create('code')}><IconFileCodeFilled /> Code</DropdownMenuItem>
       <DropdownMenuItem className="gap-2 rounded-lg" disabled={!canMakePcb} onSelect={() => create('pcb')}><IconArtboardFilled /> PCB{!canMakePcb && <span className="ml-auto text-xs text-muted-foreground">Needs a circuit</span>}</DropdownMenuItem>
       <DropdownMenuItem className="gap-2 rounded-lg" disabled={!canMakeCase} onSelect={() => create('case')}><IconPackageFilled /> Case{!canMakeCase && <span className="ml-auto text-xs text-muted-foreground">Needs a PCB</span>}</DropdownMenuItem>
+      <DropdownMenuItem className="gap-2 rounded-lg" onSelect={() => create('model')}><IconBadge3dFilled /> 3D model</DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem className="gap-2 rounded-lg" onSelect={() => create('folder')}><IconFolderFilled /> Folder</DropdownMenuItem>
     </>
@@ -224,7 +227,7 @@ function OpenFile({ project, file, partsSlot, onSave, onSaveOther, onNewCode }: 
   const [source, setSource] = useState(0); // Counts changes that mean reading it all again.
   const live = useCallback<Live>((take) => watchFile(file.id, take), [file.id]);
   // Someone else changed a circuit that this board, case or code is for.
-  const circuitIds = [...circuitFiles(project), ...(kind === 'case' ? pcbFiles(project) : [])].filter((f) => f.id !== file.id).map((f) => f.id).join(' ');
+  const circuitIds = [...circuitFiles(project), ...(kind === 'case' || kind === 'model' ? pcbFiles(project) : [])].filter((f) => f.id !== file.id).map((f) => f.id).join(' ');
   useEffect(() => {
     const stops = kind === 'circuit' ? [] : circuitIds.split(' ').filter(Boolean).map((id) => watchFile(id, () => setSource((n) => n + 1)));
     return () => stops.forEach((stop) => stop());
@@ -233,6 +236,13 @@ function OpenFile({ project, file, partsSlot, onSave, onSaveOther, onNewCode }: 
     try {
       if (kind === 'circuit') return { circuit: giveCode(parseCircuit(readFile(file.id)), wish.board, wish.code) };
       if (kind === 'code') return { code: readFile(file.id), circuits: circuitFiles(project).flatMap((f) => { const circuit = readCircuit(f); return circuit ? [{ id: f.id, path: f.path, circuit }] : []; }) };
+      if (kind === 'model') { // For the board and circuit it names, or else the project's first. It can do without.
+        const model = parseModel(readFile(file.id)), f = project.files.find((x) => x.id === model.pcb) ?? pcbFiles(project)[0];
+        let board: Pcb | undefined;
+        try { board = f && parsePcb(readFile(f.id)); } catch { /* Shown without it. */ }
+        const from = project.files.find((x) => x.id === (board?.circuit ?? model.circuit)) ?? circuitFiles(project)[0], circuit = from && (readCircuit(from) ?? undefined), fits = board && circuit && board.circuit === from!.id;
+        return { model: { ...model, pcb: fits ? f!.id : null, circuit: from?.id ?? null }, board: fits ? syncPcb(board!, circuit!) : undefined, circuit };
+      }
       if (kind === 'case') {
         const box = parseCase(readFile(file.id)), f = project.files.find((x) => x.id === box.pcb), pcb = f && parsePcb(readFile(f.id)), from = pcb && project.files.find((x) => x.id === pcb.circuit), circuit = from && readCircuit(from);
         return circuit ? { box, board: syncPcb(pcb!, circuit), circuit } : { loose: box };
@@ -266,6 +276,7 @@ function OpenFile({ project, file, partsSlot, onSave, onSaveOther, onNewCode }: 
       </Notice>
     );
   }
+  if (opened.model) return <ModelEditor key={source} live={live} name={nameOf(file.path).replace(/\.model$/, '')} initial={opened.model} pcb={opened.board} circuit={opened.circuit} onSave={(x) => onSave(JSON.stringify(x))} />;
   if (opened.box) return <CaseEditor key={source} live={live} name={nameOf(file.path).replace(/\.case$/, '')} initial={opened.box} pcb={opened.board} circuit={opened.circuit} onSave={(c) => onSave(JSON.stringify(c))} />;
   if (opened.pcb) return <PcbEditor key={source} live={live} name={nameOf(file.path).replace(/\.pcb$/, '')} initial={opened.pcb} circuit={opened.circuit} onSave={(pcb) => onSave(JSON.stringify(pcb))} />;
   if (opened.circuit) return <CircuitEditor initial={opened.circuit} live={live} side={partsSlot} onSave={(circuit) => onSave(JSON.stringify(circuit))} autorun={!!wish.run}

@@ -24,7 +24,7 @@ export function RunPanel({ sim, onOpenCode, onInternet }: { sim: Simulation; onO
   const name = b.sketch.name, view = !running ? 'serial' : tab === 'web' && b.serves ? 'web' : tab === 'phone' && b.radio ? 'phone' : 'serial';
   const error = s.error ?? b.error, problems = several ? s.boards.flatMap((x) => x.problems.map((p) => ({ ...p, sketch: x.sketch.id }))) : b.problems.map((p) => ({ ...p, sketch: b.sketch.id }));
   return (
-    <section aria-label="Serial monitor" inert={leaving} className={cn('drawer flex flex-col rounded-xl panel starting:mt-0 starting:h-0 starting:min-h-0 starting:opacity-0', leaving ? 'mt-0 h-0 min-h-0 opacity-0' : 'mt-2 h-[36%] min-h-44')}>
+    <section aria-label="Serial monitor" inert={leaving} className={cn('drawer flex flex-col rounded-xl panel starting:mt-0 starting:h-0 starting:min-h-0 starting:opacity-0', leaving ? 'mt-0 h-0 min-h-0 opacity-0' : cn('mt-2 min-h-44', view === 'web' ? 'h-[58%]' : 'h-[36%]'))}>
       <div className="flex h-9 shrink-0 items-center gap-2 pr-1 pl-3 text-sm">
         <span role="status" className="min-w-0 flex-1 truncate font-medium">
           {s.phase === 'building' ? (several ? `Getting ${s.boards.length} boards ready…` : `Putting ${name} on the ${b.name}…`) : running ? `${name} is running on the ${b.name}` : error ? (error.length < 60 ? error : 'Stopped') : 'Stopped'}

@@ -23,7 +23,7 @@ export function CaseEditor({ name, initial, live, pcb, circuit, onSave }: { name
   const make = useCallback(async (p: Pcb, q: Circuit) => {
     try { return await (await import('@/three/case')).showCase(c, p, q, (plan) => setMade({ of: c, plan })); } catch (e) { setProblem((e as Error).message); throw e; }
   }, [c]);
-  const design = c.design ?? {}, shapes = design.shapes ?? [];
+  const design = c.design ?? {}, shapes = design.shapes ?? [], wheels = design.wheels ?? [];
   const redesign = (d: Design) => { const { design: _, ...rest } = c; commit(Object.keys(d).length ? { ...rest, design: d } : rest); };
   useEffect(() => { if (!problem) return; const t = setTimeout(() => setProblem(null), 5000); return () => clearTimeout(t); }, [problem]);
   useKeys((e, act) => {
@@ -79,14 +79,18 @@ export function CaseEditor({ name, initial, live, pcb, circuit, onSave }: { name
               <label key={s.id} className="enter flex items-center justify-between gap-3 py-1"><span className="min-w-0"><span className="block truncate">{s.name ?? s.id}</span><span className="block truncate text-xs text-muted-foreground">{s.do === 'cut' ? 'Cut from' : 'Added to'} the {s.on.replace('inside_', 'inside of the ')}</span></span>
                 <input type="checkbox" role="switch" checked={!s.off} onChange={(e) => redesign({ ...design, shapes: shapes.map((o) => { const { off: _, ...on } = o; return o.id !== s.id ? o : e.target.checked ? on : { ...o, off: true }; }) })} className={SWITCH} /></label>
             ))}
+            {wheels.map((w) => (
+              <label key={w.id} className="enter flex items-center justify-between gap-3 py-1"><span className="min-w-0"><span className="block truncate">{w.name ?? w.id}</span><span className="block truncate text-xs text-muted-foreground">{mm(w.size)} mm, {w.motor ? 'turned by a motor' : 'free to spin'}</span></span>
+                <input type="checkbox" role="switch" checked={!w.off} onChange={(e) => redesign({ ...design, wheels: wheels.map((o) => { const { off: _, ...on } = o; return o.id !== w.id ? o : e.target.checked ? on : { ...o, off: true }; }) })} className={SWITCH} /></label>
+            ))}
             {c.design && <Button size="sm" variant="secondary" className="mt-1 self-start" onClick={() => redesign({})}>Back to a plain box</Button>}
           </div></Locked>
-          <p className="mt-2 text-xs text-muted-foreground">Ask a connected agent to redesign it: its shape, edges, grilles, feet, text or a logo.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Ask a connected agent to redesign it: its shape, edges, grilles, feet, wheels, text or a logo.</p>
         </div>
         <div>
           <Heading>Print it</Heading>
           <Button size="sm" disabled={busy} onClick={save}><IconDownloadFilled /> {busy ? 'Making…' : 'STL files'}</Button>
-          <p className="mt-2 text-xs text-muted-foreground">Two parts, already lying the right way up. Print the lid first and try it on your real board: sizes here are approximate.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Every part is already lying the right way up. Print the lid first and try it on your real board: sizes here are approximate.</p>
         </div>
       </DetailsPanel>
     </div>

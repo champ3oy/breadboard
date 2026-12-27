@@ -20,7 +20,7 @@ import { browserProjects, createProject, deleteProject, downloadProject, duplica
 function contents({ files }: Project): string {
   const count = (kind: string) => files.filter((f) => kindOf(f.path) === kind).length;
   const say = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
-  return [...say(count('circuit'), 'circuit', 'circuits'), ...say(count('pcb'), 'PCB', 'PCBs'), ...say(count('case'), 'case', 'cases'), ...say(count('code'), 'code file', 'code files')].join(', ') || 'Empty';
+  return [...say(count('circuit'), 'circuit', 'circuits'), ...say(count('pcb'), 'PCB', 'PCBs'), ...say(count('case'), 'case', 'cases'), ...say(count('model'), '3D model', '3D models'), ...say(count('code'), 'code file', 'code files')].join(', ') || 'Empty';
 }
 
 export function Home() {

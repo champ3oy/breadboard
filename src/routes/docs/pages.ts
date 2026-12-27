@@ -19,6 +19,7 @@ export const TOOL_GROUPS = [
   { name: 'Code', tools: ['read_code', 'write_code', 'edit_code', 'compile_code'] },
   { name: 'Running it', tools: ['run_circuit'] },
   { name: 'PCBs', tools: ['read_pcb', 'edit_pcb'] },
+  { name: '3D models', tools: ['read_model', 'edit_model'] },
   { name: 'Cases', tools: ['read_case', 'edit_case'] },
 ];
 

@@ -1,3 +1,4 @@
+import { boardPage } from './boardPage.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
 import type { Plugin } from 'vite';
@@ -134,6 +135,6 @@ export async function handle(req: IncomingMessage, res: ServerResponse, next: ()
 /** Accounts, projects, and the door for AIs, kept on this computer. */
 export const cloud = (): Plugin => ({
   name: 'breadboard-cloud',
-  configureServer: (server) => { server.middlewares.use((req, res, next) => void handle(req, res, next)); },
-  configurePreviewServer: (server) => { server.middlewares.use((req, res, next) => void handle(req, res, next)); },
+  configureServer: (server) => { server.middlewares.use(boardPage); server.middlewares.use((req, res, next) => void handle(req, res, next)); },
+  configurePreviewServer: (server) => { server.middlewares.use(boardPage); server.middlewares.use((req, res, next) => void handle(req, res, next)); },
 });

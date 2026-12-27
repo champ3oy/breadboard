@@ -138,8 +138,8 @@ void randomSeed(unsigned long seed);
 long map(long x, long a, long b, long c, long d);
 inline uint16_t makeWord(uint8_t h, uint8_t l) { return (uint16_t)((h << 8) | l); }
 
-template <class A, class B> constexpr auto min(A a, B b) -> decltype(a < b ? a : b) { return a < b ? a : b; }
-template <class A, class B> constexpr auto max(A a, B b) -> decltype(a < b ? b : a) { return a < b ? b : a; }
+template <class A, class B> constexpr auto min(A a, B b) -> std::common_type_t<A, B> { return a < b ? a : b; }
+template <class A, class B> constexpr auto max(A a, B b) -> std::common_type_t<A, B> { return a < b ? b : a; }
 
 inline bool isAlpha(int c) { return isalpha(c); }
 inline bool isAlphaNumeric(int c) { return isalnum(c); }

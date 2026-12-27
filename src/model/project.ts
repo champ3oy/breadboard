@@ -6,10 +6,10 @@ export type ProjectFile = { id: string; path: string };
 export type Role = 'edit' | 'view';
 export type Project = { id: string; name: string; createdAt: string; updatedAt: string; files: ProjectFile[]; folders: string[]; /** Someone else's: whose, and what the person may do. */ shared?: { by: string; role: Role } };
 export const viewOnly = (p: Project) => p.shared?.role === 'view';
-export type FileKind = 'circuit' | 'pcb' | 'case' | 'code';
+export type FileKind = 'circuit' | 'pcb' | 'case' | 'model' | 'code';
 /** Files with an editor of their own, by how their names end. Everything else is code. */
-const OWN_KINDS = ['circuit', 'pcb', 'case'] as const;
-export const KIND_NAMES: Record<FileKind, string> = { circuit: 'a circuit', pcb: 'a PCB', case: 'a case', code: 'code' };
+const OWN_KINDS = ['circuit', 'pcb', 'case', 'model'] as const;
+export const KIND_NAMES: Record<FileKind, string> = { circuit: 'a circuit', pcb: 'a PCB', case: 'a case', model: 'a 3D model', code: 'code' };
 
 export const kindOf = (path: string): FileKind => OWN_KINDS.find((k) => path.endsWith(`.${k}`)) ?? 'code';
 export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);

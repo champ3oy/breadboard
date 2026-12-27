@@ -9,7 +9,7 @@ const Start = () => (
   <>
     <Part title="What breadboard is">
       <p>breadboard is a workspace for building electronics before you build them for real. Wire up parts you’d actually buy, write the code for your board, and run it to see the lights, screens and motors respond. When it works, turn the same circuit into a PCB.</p>
-      <p>Everything for one idea lives in a <B>project</B>: its circuits, its code, its PCBs and its case.</p>
+      <p>Everything for one idea lives in a <B>project</B>: its circuits, its code, its PCBs and its 3D models.</p>
     </Part>
     <Part title="Make your first circuit">
       <Steps>
@@ -76,6 +76,17 @@ const Build = () => (
       <p>A board can be a rectangle, a circle, a hexagon or your own shape: pick one under <B>Board</B>, and drag its corners.</p>
       <p>For a smaller board, use the bare chips under <B>Chips</B> in Components, and set resistors, capacitors, LEDs and buttons to <B>Flat</B>. Turn on <B>Fill with ground</B> before you route. If one part is meant to stand above another, press <B>They’re stacked</B> beside the warning.</p>
       <p>When the checks are clear, download the files a PCB factory asks for.</p>
+    </Part>
+    <Part title="3D models" code={<Code title="Ask for one" prompt label="the prompt">In breadboard, design a small robot arm for my two servos: a base, two links and a gripper. Put the servos in the model, and look at the picture after each step.</Code>}>
+      <p>A 3D model is anything you want to print: a body, a frame, a bracket, a gear, a whole robot. Press <B>+</B>, then <B>3D model</B>. It doesn’t need a PCB or a circuit.</p>
+      <p>A model has <B>pieces</B>, each printed by itself, and <B>real parts</B>: your PCB, the motors, sensors and batteries from your circuit, and screws or pillars you buy. Placing the real parts shows whether it all fits, and you’re told when two things are in the same place.</p>
+      <p>Things that move get <B>joints</B>: a head that nods, an arm, a leg with a hip and a knee. Drag a joint’s slider to turn it, or press <B>P</B> to see them all move. To see how it’s done, start from the <B>Desk robot</B> or the <B>Four-legged walker</B>.</p>
+      <Points>
+        <li>Click something to pick it, then drag the arrows. <B>M</B> moves, <B>R</B> turns, and ⌘D adds a copy.</li>
+        <li>A piece is made of shapes, in order. Each one adds to it or cuts from it, and you can change its numbers in <B>Details</B>.</li>
+        <li><B>Pull it apart</B> shows how the pieces go together.</li>
+        <li><B>All STL files</B> gives one file for each piece, with how many to print in its name.</li>
+      </Points>
     </Part>
     <Part title="Cases" code={<Code title="Ask for one" prompt label="the prompt">Make a case for my PCB in breadboard, with 2.4 mm walls and no opening for the LED.</Code>}>
       <p>A case is a box and a lid made from your PCB, in the board’s own shape, with openings for its USB socket, screen, lights, buttons and sensors. Turn any of them off, and change how thick the walls are or how much room there is.</p>

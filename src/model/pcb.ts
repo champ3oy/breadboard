@@ -3,7 +3,7 @@ import { defOf } from './catalog.ts';
 import { type Issue, partNames } from './checks.ts';
 import { circle, circleAround, CORNER, cornerOf, cornersOf, type Edge, edgeLine, fitShape, hexagon, insideEdge, MOST_CORNERS, polygon, segmentDistance, type Shape } from './edge.ts';
 import { type Fill, pour } from './fill.ts';
-import { boardBody, footprintOf, keepOut, PAD_R, padsOf, type PadSpot, pegHoles } from './footprint.ts';
+import { boardBody, footprintOf, keepOut, offBoard, PAD_R, padsOf, type PadSpot, pegHoles } from './footprint.ts';
 import { textLines } from './font.ts';
 import { type Box, pinAt, type Point, SNAP } from './geometry.ts';
 import { buildNets, type Nets } from './nets.ts';
@@ -47,8 +47,7 @@ export function parsePcb(text: string): Pcb {
   return raw;
 }
 
-/** These sit beside the board on a cable, so all they need on it is a connector. */
-export const offBoard = (type: string) => defOf(type).category === 'Power' || type === 'servo' || type === 'soil';
+export { offBoard };
 
 /** The parts of the circuit, where they are on the board. */
 export function placedParts(pcb: Pcb, circuit: Circuit): Part[] {
@@ -61,7 +60,7 @@ export function footprintBox(part: Part): Box {
   const spare = (footprintOf(part) ? 0.25 : 0.6) * MM, spots = padsOf(part).flatMap((p) => [p.a, p.b].map((q) => ({ ...q, r: p.r + spare })));
   const x = Math.min(...spots.map((p) => p.x - p.r)), y = Math.min(...spots.map((p) => p.y - p.r));
   const pads = { x, y, w: Math.max(...spots.map((p) => p.x + p.r)) - x, h: Math.max(...spots.map((p) => p.y + p.r)) - y };
-  if (offBoard(part.type)) return pads;
+  if (offBoard(part)) return pads;
   const b = boardBody(part), left = Math.min(b.x, x), top = Math.min(b.y, y);
   return { x: left, y: top, w: Math.max(b.x + b.w, x + pads.w) - left, h: Math.max(b.y + b.h, y + pads.h) - top };
 }
@@ -76,7 +75,7 @@ export function footprintShape(part: Part, grow = 0): Point[] {
 
 /** The height of printed names, and about how wide each letter is. */
 const TEXT = 1.2 * MM;
-const nameAbove = (part: Part, name: string) => { const b = footprintBox(part); return b.h < 6 * MM || offBoard(part.type) || b.w < name.length * TEXT; };
+const nameAbove = (part: Part, name: string) => { const b = footprintBox(part); return b.h < 6 * MM || offBoard(part) || b.w < name.length * TEXT; };
 
 const LETTER: Record<string, string> = { resistor: 'R', capacitor: 'C', led: 'D', ss14: 'D', button: 'SW', 'usb-c-socket': 'J', 'jst-battery': 'J', ao3400a: 'Q', mmbt3904: 'Q' };
 /** What's printed beside each part. Small flat ones get a letter and a number, as on factory boards, unless they have a short name of their own. */
